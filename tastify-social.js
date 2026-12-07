@@ -188,6 +188,7 @@
         <div class="flex gap-3 p-2.5 rounded-2xl bg-[#0D0A14]/90 border border-purple-500/20">${cover}
           <div class="min-w-0 flex-1"><span class="text-[10px] font-bold uppercase text-purple-300">${esc(cat.label || '')}</span>
           <h4 class="text-sm font-extrabold text-white truncate">${esc(a.title)}</h4><p class="text-[11px] text-purple-200/65 truncate">${esc(a.subtitle || a.col || '')}</p></div></div>`;
+      if (a.verb !== 'imported' && a.title) { const cb = card.children[1]; if (cb) { cb.style.cursor = 'pointer'; cb.addEventListener('click', () => { if (window.openContentPage) openContentPage(a.type, { id: 'act_' + a.at, title: a.title, subtitle: a.subtitle || '', image: a.image || '', rating: a.rating }); }); } }
       card.querySelector('[data-user-link]').addEventListener('click', () => { if (typeof openUserProfileByHandle === 'function') openUserProfileByHandle('@' + a.handle); });
       return card;
     }

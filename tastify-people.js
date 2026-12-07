@@ -259,6 +259,27 @@ const dkey = (h) => String(h || '').replace(/^@/, '').toLowerCase();
     const gc = new Map(); items.forEach((i) => (i.g || []).forEach((g) => gc.set(g, (gc.get(g) || 0) + 1)));
     return { total: items.length, avg: avg(rated), liked: items.filter((i) => i.l).length, ratedN: rated.length, byType: TYPES.map((t) => { const l = items.filter((i) => i.t === t); return { t, n: l.length, avg: avg(l.filter((i) => i.r != null)) }; }), genres: [...gc].sort((a, b) => b[1] - a[1]).slice(0, 8) };
   }
+
+  // Salt okunur raf bölümü (kendi profildeki raf tasarımı): kart + kapaklar + raf çizgisi
+  function shelfUnit(t, tiles, o) {
+    o = o || {};
+    const cat = (typeof findCategory === 'function' && findCategory(t)) || null;
+    const sec2 = document.createElement('section'); sec2.className = 'shelf-unit rounded-3xl p-5 sm:p-6 transition'; sec2.dataset.shelf = t;
+    sec2.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3 mb-5"><div class="flex items-center gap-3"><div class="flex items-center gap-2.5"><h3 class="text-lg sm:text-xl font-extrabold text-white tracking-tight">${ICON[t]} ${LBL[t]}</h3><span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/5 text-purple-200 border border-purple-400/20">${tiles.length} ${o.noun || NOUN[t]}</span></div></div></div><div class="shelf-stage"><div class="shelf-items-row shelf-scroll flex items-end gap-3.5 sm:gap-4 overflow-x-auto pt-4 pb-3 px-2 min-h-[188px]"></div><div class="shelf-plank"></div></div>`;
+    const row = sec2.querySelector('.shelf-items-row');
+    tiles.forEach((tile, k) => {
+      tile.id = tile.id || ('d' + k);
+      let el;
+      if (cat && typeof createShelfItemElement === 'function') el = createShelfItemElement(cat, tile).cloneNode(true);
+      else { el = document.createElement('div'); el.className = 'media-front-cover'; el.innerHTML = `<img src="${esc(tile.image || '')}" class="front-cover-artwork" alt="">`; }
+      el.style.cursor = 'pointer'; el.title = tile.title + (tile.note ? ' — ' + tile.note : '');
+      el.addEventListener('click', () => { if (window.openContentPage) openContentPage(t, tile); });
+      const img = el.querySelector('img'); if (img) img.loading = 'lazy';
+      row.appendChild(el);
+    });
+    return sec2;
+  }
+
   async function openFull(handle, opts) {
     opts = opts || {};
     handle = String(handle || '').replace(/^@/, '');
@@ -374,6 +395,7 @@ const dkey = (h) => String(h || '').replace(/^@/, '').toLowerCase();
           else B.listActivities(200).then((acts) => {
             const mine = acts.filter((a) => a.handle === p.handle).slice(0, 8);
             box.innerHTML = mine.length ? mine.map((a) => `<div class="flex items-center gap-3 rounded-2xl bg-[#161122] border border-purple-500/25 p-2.5" data-act="${esc(a.verb)}">${a.image ? `<img src="${esc(a.image)}" alt="" loading="lazy" class="w-10 h-14 object-cover rounded-lg bg-black/40"/>` : '<div class="w-10 h-14 rounded-lg bg-purple-500/10"></div>'}<div class="min-w-0 text-xs"><p class="text-white font-bold truncate">${esc(a.title || '')}</p><p class="text-purple-200/70">${a.verb === 'imported' ? esc((a.count || '') + ' içerik içe aktardı') : esc(VERB[a.verb] || a.verb)}${a.rating != null && a.verb !== 'imported' ? ' • ' + a.rating + '/100' : ''} • ${esc(agoTxt(a.at))}</p></div></div>`).join('') : '<p class="text-xs text-purple-300/60 rounded-2xl border border-dashed border-purple-500/30 p-4">Henüz etkinlik yok.</p>';
+            box.querySelectorAll('[data-act]').forEach((row, k) => { const a = mine[k]; if (!a || a.verb === 'imported' || !a.title) return; row.style.cursor = 'pointer'; row.addEventListener('click', () => { if (window.openContentPage) openContentPage(a.type, { id: 'a' + k, title: a.title, subtitle: a.subtitle || '', image: a.image || '', rating: a.rating }); }); });
           }).catch(() => { box.innerHTML = '<p class="text-xs text-purple-300/60">Etkinlikler alınamadı.</p>'; });
         }
         // Ortak keşif fırsatları
@@ -383,8 +405,8 @@ const dkey = (h) => String(h || '').replace(/^@/, '').toLowerCase();
             for (const t of TYPES.filter((x) => m.cats[x])) {
               const w = document.createElement('div'); w.innerHTML = `<p class="text-sm font-extrabold text-white mb-2">${ICON[t]} ${LBL[t]}</p><div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3"><p class="col-span-full text-xs text-purple-300/60">Aranıyor…</p></div>`; d.appendChild(w);
               const g = w.querySelector('div'); let items = []; try { items = await TT().discover(me, p.ix, t, 6); } catch (e) {}
-              g.innerHTML = ''; if (!items.length) { g.innerHTML = '<p class="col-span-full text-xs text-purple-300/60">Şu an ortak bir fırsat bulunamadı.</p>'; continue; }
-              items.forEach((it) => { const tile = buildCoverTile({ title: it.n, subtitle: it.s, image: it.i, rating: it.r }, t, {}); const why = document.createElement('p'); why.className = 'text-[9px] text-lime-300/80 line-clamp-2'; why.textContent = it.reason; tile.appendChild(why); g.appendChild(tile); });
+              if (!items.length) { g.innerHTML = '<p class="col-span-full text-xs text-purple-300/60">Şu an ortak bir fırsat bulunamadı.</p>'; continue; }
+              w.replaceWith(shelfUnit(t, items.map((it) => ({ title: it.n, subtitle: it.s, image: it.i, rating: it.r, note: it.reason })), { noun: 'öneri' }));
             }
           })();
         }
