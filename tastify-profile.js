@@ -1,3 +1,4 @@
+/* SURUM-GIF-3: GIF banner sığdırma düzeltildi */
 /* Tastify profil özelleştirme: renk paleti, arka plan fotoğrafı, banner, sosyal medya bağlantıları.
    Ayarlar appState.profile.theme / appState.profile.social içinde saklanır, herkese açık kütüphane özetiyle yayınlanır;
    başkaları profilini açtığında aynı görünümü görür. Ayrıca sağ üstteki hesap düğmesinde profil fotoğrafını gösterir. */
