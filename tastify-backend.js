@@ -123,6 +123,7 @@
   function sb() {
     const url = CFG.supabaseUrl.replace(/\/$/, ''), key = CFG.supabaseAnonKey;
     const tok = () => (readSession() || {}).token || key;
+    const AVC = {}, LBC = {};   // avatar / herkese açık özet önbelleği (yenileme başına büyük indirmeyi önler)
     const hdr = (extra) => Object.assign({ apikey: key, Authorization: 'Bearer ' + tok(), 'Content-Type': 'application/json' }, extra || {});
     let refreshing = null;
     const fresh = async () => { // jeton süresi dolmak üzereyse refresh_token ile yenile
@@ -153,12 +154,24 @@
       async loadState(s) { const rows = (await rest('user_states?select=data,updated_at&user_id=eq.' + encodeURIComponent(s.uid), { headers: hdr() })) || []; return rows[0] ? { data: rows[0].data, at: Date.parse(rows[0].updated_at) } : null; },
       async stateAt(s) { const rows = (await rest('user_states?select=updated_at&user_id=eq.' + encodeURIComponent(s.uid), { headers: hdr() })) || []; return rows[0] ? Date.parse(rows[0].updated_at) : 0; },   // yalnızca sürüm zamanı (büyük veriyi indirmeden)
       async saveState(s, data, at) { await rest('user_states', { method: 'POST', headers: hdr({ Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify({ user_id: s.uid, data, updated_at: new Date(at).toISOString() }) }); },
-      async listUsers() { return (await rest('profiles?select=handle,name,avatar,bio,crew', { headers: hdr() })) || []; },
+      // Profil fotoğrafları (GIF olabilir) büyüktür: ilk seferde indirilir, sonraki yenilemelerde yalnızca yeni kişilerinki; sayfa yenilenince tazelenir.
+      async listUsers() {
+        const light = (await rest('profiles?select=handle,name,bio,crew', { headers: hdr() })) || [];
+        const miss = light.filter((u) => !(u.handle in AVC)).map((u) => u.handle);
+        if (miss.length) { const rows = (await rest('profiles?select=handle,avatar&handle=in.(' + miss.map(encodeURIComponent).join(',') + ')', { headers: hdr() })) || []; rows.forEach((r) => { AVC[r.handle] = r.avatar || ''; }); miss.forEach((h) => { if (!(h in AVC)) AVC[h] = ''; }); }
+        return light.map((u) => Object.assign({}, u, { avatar: AVC[u.handle] || '' }));
+      },
       async saveProfile(s, p) { await rest('profiles?handle=eq.' + s.handle, { method: 'PATCH', headers: hdr({ Prefer: 'return=minimal' }), body: JSON.stringify({ name: p.name, avatar: p.avatar, bio: p.bio }) }); },
       async pushActivity(s, act) { await rest('activities', { method: 'POST', headers: hdr({ Prefer: 'return=minimal' }), body: JSON.stringify({ user_id: s.uid, handle: s.handle, data: act }) }); },
       async listActivities(limit) { const rows = (await rest('activities?select=id,handle,data,created_at&order=created_at.desc&limit=' + (limit || 60), { headers: hdr() })) || []; return rows.map((r) => Object.assign({ id: r.id, handle: r.handle, at: Date.parse(r.created_at) }, r.data)); },
       async publishLibrary(s, lib) { await rest('public_libraries', { method: 'POST', headers: hdr({ Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify({ user_id: s.uid, handle: s.handle, data: lib, updated_at: new Date().toISOString() }) }); },
-      async listLibraries() { const rows = (await rest('public_libraries?select=handle,data,updated_at', { headers: hdr() })) || []; return rows.map((r) => ({ handle: r.handle, at: Date.parse(r.updated_at), lib: r.data })); },
+      // Herkese açık özetler büyüktür: önce yalnızca sürüm zamanları alınır, sadece değişenler indirilir.
+      async listLibraries() {
+        const meta = (await rest('public_libraries?select=handle,updated_at', { headers: hdr() })) || [];
+        const need = meta.filter((m) => !LBC[m.handle] || LBC[m.handle].u !== m.updated_at).map((m) => m.handle);
+        if (need.length) { const rows = (await rest('public_libraries?select=handle,data,updated_at&handle=in.(' + need.map(encodeURIComponent).join(',') + ')', { headers: hdr() })) || []; rows.forEach((r) => { LBC[r.handle] = { u: r.updated_at, lib: r.data }; }); }
+        return meta.filter((m) => LBC[m.handle]).map((m) => ({ handle: m.handle, at: Date.parse(m.updated_at), lib: LBC[m.handle].lib }));
+      },
       /* Arkadaşlık (tablo: friendships requester/addressee/status). RLS: yalnızca taraflar okur/yazar. */
       async listFriendships(s) { const h = encodeURIComponent(s.handle); const rows = (await rest('friendships?select=requester,addressee,status,created_at&or=(requester.eq.' + h + ',addressee.eq.' + h + ')', { headers: hdr() })) || []; return rows.map((r) => ({ a: r.requester, b: r.addressee, status: r.status, at: Date.parse(r.created_at) })); },
       async requestFriend(s, other) {
