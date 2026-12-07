@@ -13,8 +13,8 @@
     clearTimeout(timer); timer = null;
     if (!cloud() || !ready || stale || typeof appState === 'undefined') return;
     try {
-      const cur = await B().loadState(S());   // başka cihaz daha yeni bir şey yazdıysa onu ezme
-      if (cur && cur.data && (cur.data._savedAt || cur.at || 0) !== known) {
+      const at = B().stateAt ? await B().stateAt(S()) : ((await B().loadState(S())) || {}).at || 0;   // başka cihaz daha yeni bir şey yazdıysa onu ezme (yalnızca zaman kontrolü, veri indirilmez)
+      if (at && at !== known) {
         stale = true; pending = false; lastErr = 'Başka bir cihazda daha yeni değişiklik var';
         if (typeof showToast === 'function') showToast('Başka bir cihazda daha yeni değişiklik var. Sayfayı yenile; bu cihazdaki son değişikliklerin buluta yazılmadı.');
         return;
@@ -41,7 +41,11 @@
     if (!cloud()) return prevLoad.apply(this, arguments);
     known = getKnown();
     let c, failed = false;
-    try { c = await B().loadState(S()); } catch (e) { failed = true; console.warn('Bulut durumu okunamadı; bu oturumda buluta yazılmayacak:', e); }
+    try {
+      const at = B().stateAt ? await B().stateAt(S()) : -1;
+      if (at !== -1 && at && at === known) c = { data: null, at };      // bu cihaz zaten güncel: büyük veriyi indirme (sayfa hızlı açılır)
+      else c = await B().loadState(S());
+    } catch (e) { failed = true; console.warn('Bulut durumu okunamadı; bu oturumda buluta yazılmayacak:', e); }
     const st = await prevLoad.apply(this, arguments);
     if (failed) return st;   // okuyamadıysak yerel veriyi bulutun üstüne yazma
     const cs = c && c.data ? (c.data._savedAt || c.at || 0) : 0;
@@ -50,6 +54,8 @@
       Object.keys(st).forEach((k) => delete st[k]); Object.assign(st, ns);
       pulling = true; try { await prevSave(st, true); } finally { pulling = false; }
       setKnown(cs); ready = true;
+    } else if (c && !c.data && c.at && c.at === known) {
+      ready = true;   // zaten güncel: ne indir ne yükle
     } else {
       ready = true; pending = true; setTimeout(push, 800);   // bu cihaz yeni ya da bulut boş: yerel durumu buluta yükle
     }

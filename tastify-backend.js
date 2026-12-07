@@ -143,7 +143,7 @@
       async login(handle, password) {
         handle = String(handle || '').trim().replace(/^@/, '').toLowerCase();
         const r = await fetch(url + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: handle + '@tastify.app', password }) });
-        if (!r.ok) throw new Error('Kullanıcı adı veya şifre hatalı.');
+        if (!r.ok) { let m = ''; try { const e = await r.json(); m = e.error_description || e.msg || e.message || ''; } catch (e) {} throw new Error(r.status === 400 ? 'Kullanıcı adı veya şifre hatalı.' : 'Giriş sunucusu hata verdi (' + r.status + ')' + (m ? ': ' + m : '')); }
         const j = await r.json();
         const prof = await rest('profiles?select=*&handle=eq.' + encodeURIComponent(handle), { keepAuth: true, headers: hdr({ Authorization: 'Bearer ' + j.access_token }) });
         const p = (prof && prof[0]) || {};
@@ -151,6 +151,7 @@
       },
       /* Hesabın tüm kütüphane/profil durumu (cihazlar arası senkron) — tablo: user_states, RLS: yalnızca sahibi */
       async loadState(s) { const rows = (await rest('user_states?select=data,updated_at&user_id=eq.' + encodeURIComponent(s.uid), { headers: hdr() })) || []; return rows[0] ? { data: rows[0].data, at: Date.parse(rows[0].updated_at) } : null; },
+      async stateAt(s) { const rows = (await rest('user_states?select=updated_at&user_id=eq.' + encodeURIComponent(s.uid), { headers: hdr() })) || []; return rows[0] ? Date.parse(rows[0].updated_at) : 0; },   // yalnızca sürüm zamanı (büyük veriyi indirmeden)
       async saveState(s, data, at) { await rest('user_states', { method: 'POST', headers: hdr({ Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify({ user_id: s.uid, data, updated_at: new Date(at).toISOString() }) }); },
       async listUsers() { return (await rest('profiles?select=handle,name,avatar,bio,crew', { headers: hdr() })) || []; },
       async saveProfile(s, p) { await rest('profiles?handle=eq.' + s.handle, { method: 'PATCH', headers: hdr({ Prefer: 'return=minimal' }), body: JSON.stringify({ name: p.name, avatar: p.avatar, bio: p.bio }) }); },
