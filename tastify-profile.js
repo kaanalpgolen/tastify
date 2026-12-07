@@ -85,7 +85,15 @@
     const img = t.banner && /^(data:image\/|https:\/\/)/.test(t.banner), fx = !img && fxCss(t.bannerFx);
     if (!img && !fx) return null;
     const d = document.createElement('div'); d.className = 'tf-banner'; d.dataset.banner = '1';
-    d.style.cssText = `background-image:${img ? `url("${String(t.banner).replace(/"/g, '%22')}")` : fx};margin:-${pad}rem -${pad}rem 1.25rem`;
+    const u = img ? `url("${String(t.banner).replace(/"/g, '%22')}")` : '';
+    if (img && /^data:image\/gif/.test(t.banner)) {
+      // GIF kırpılmasın: tamamı görünür (kenarlarda bulanık dolgu), yükseklik GIF oranına göre, en çok 20rem
+      d.classList.add('tf-banner-gif'); d.style.cssText = `margin:-${pad}rem -${pad}rem 1.25rem;width:calc(100% + ${pad * 2}rem);aspect-ratio:3 / 1`;
+      d.innerHTML = `<div class="tf-bfill" style="background-image:${u}"></div><div class="tf-bimg" style="background-image:${u}"></div>`;
+      const pr = new Image(); pr.onload = () => { if (pr.naturalWidth && pr.naturalHeight) d.style.aspectRatio = pr.naturalWidth + ' / ' + pr.naturalHeight; }; pr.src = t.banner;
+      return d;
+    }
+    d.style.cssText = `background-image:${img ? u : fx};margin:-${pad}rem -${pad}rem 1.25rem`;
     return d;
   }
 
@@ -108,6 +116,10 @@
   :has(> .tf-banner){overflow:hidden;isolation:isolate}
   .tf-banner{border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;position:relative;z-index:0;max-width:none;height:9rem;background-size:cover;background-position:center;border-bottom:1px solid color-mix(in srgb,var(--tf-b,#7c3aed) 40%,transparent)}
   @media(min-width:640px){.tf-banner{height:11rem}}
+  .tf-banner.tf-banner-gif{height:auto;max-height:20rem;position:relative;overflow:hidden;background:none}
+  .tf-banner-gif .tf-bfill,.tf-banner-gif .tf-bimg{position:absolute;inset:0;background-position:center;background-repeat:no-repeat}
+  .tf-banner-gif .tf-bfill{background-size:cover;filter:blur(22px) brightness(.65);transform:scale(1.15)}
+  .tf-banner-gif .tf-bimg{background-size:contain}
   #tf-theme-modal input[type=color]{width:44px;height:36px;padding:0;border:1px solid #7c3aed66;border-radius:10px;background:none;cursor:pointer}
   `;
   const style = document.createElement('style'); style.textContent = STYLE; document.head.appendChild(style);
