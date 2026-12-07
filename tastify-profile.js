@@ -144,6 +144,8 @@
     const card = view.querySelector('section > div'); if (!card) return;
     const oldB = card.querySelector(':scope > .tf-banner'); if (oldB) oldB.remove();
     const b = valid(t) ? bannerEl(t, 1.5) : null; if (b) { b.style.margin = '-1.5rem -1.5rem 1.25rem'; card.insertBefore(b, card.firstChild); }
+    { const c = colOf(), im = $('profile-avatar-img'), ini = $('profile-avatar-initials');
+      if (c && c.avatar && im) { if (im.getAttribute('src') !== c.avatar) im.src = c.avatar; im.classList.remove('hidden'); if (ini) ini.classList.add('hidden'); } }
     let soc = $('tf-social'); const bio = $('profile-bio');
     if (bio && !soc) { soc = document.createElement('div'); soc.id = 'tf-social'; soc.className = 'tf-social flex flex-wrap gap-1.5 pt-1 justify-center sm:justify-start'; bio.after(soc); }
     if (soc) soc.innerHTML = socialHtml(appState.profile.social);
@@ -181,6 +183,12 @@
         <section class="space-y-2"><h4 class="text-xs font-extrabold uppercase tracking-wider text-purple-200">Bu tasarım nereye uygulansın?</h4>
           <div class="flex flex-col sm:flex-row gap-2"><button type="button" id="tt-scope-col" class="tt-mode" style="text-align:left"></button><button type="button" id="tt-scope-all" class="tt-mode" style="text-align:left">Tüm profil (varsayılan tasarım)</button></div>
           <p id="tt-scope-note" class="text-[11px] text-purple-300/65"></p></section>
+        <section id="tt-av-sec" class="space-y-2"><h4 class="text-xs font-extrabold uppercase tracking-wider text-purple-200">Bu koleksiyonun profil fotoğrafı</h4>
+          <div class="flex items-center gap-3"><div id="tt-av-prev" class="w-14 h-14 rounded-2xl border border-purple-500/40 bg-[#0D0A14] bg-cover bg-center flex items-center justify-center text-[10px] text-purple-300/70"></div>
+          <button type="button" id="tt-av-btn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-purple-600/30 border border-purple-400/40 text-white">Fotoğraf / GIF seç</button>
+          <button type="button" id="tt-av-rm" class="px-3 py-2 rounded-xl text-xs font-bold bg-white/5 border border-white/10 text-purple-200">Genel fotoğrafa dön</button>
+          <input type="file" id="tt-av-file" accept="image/*" class="hidden"></div>
+          <p class="text-[11px] text-purple-300/65">Yalnızca “bu koleksiyon” seçiliyken geçerli. Koleksiyonu açınca ve arkadaşların o koleksiyona bakınca bu fotoğraf görünür (GIF en fazla 2 MB).</p></section>
         <section class="space-y-2.5"><h4 class="text-xs font-extrabold uppercase tracking-wider text-purple-200">Renk paleti</h4><div id="tt-presets" class="flex flex-wrap gap-2"></div>
           <div class="flex flex-wrap items-end gap-4 pt-1">
             <label class="text-[11px] font-bold text-purple-200 space-y-1 block">Vurgu<br/><input type="color" id="tt-a"/></label>
@@ -226,6 +234,9 @@
           return;
         }
         const src = await compress(f, 1800, 1800, 0.88, false); draft_src[key] = src; await adjust(key, src); } catch (e) { err(e.message); } }); $(btn.replace('-btn', '-adj')).addEventListener('click', () => { const src = draft_src[key] || draft[key]; if (!src) return; if (/^data:image\/gif/.test(src)) { err('GIF olduğu için konumlandırılamaz (hareketi korumak için olduğu gibi kullanılır).'); return; } adjust(key, src); }); };
+    $('tt-av-btn').addEventListener('click', () => $('tt-av-file').click());
+    $('tt-av-file').addEventListener('change', () => { const f = $('tt-av-file').files[0]; $('tt-av-file').value = ''; if (!f) return; readImageFileAsDataUrl(f, (u) => { draftAv = u; paintAv(); }); });
+    $('tt-av-rm').addEventListener('click', () => { draftAv = ''; paintAv(); });
     pick('tt-banner-btn', 'tt-banner-file', 'banner');
     pick('tt-bg-btn', 'tt-bg-file', 'bg');
     ['banner', 'bg'].forEach((k) => {
@@ -250,7 +261,7 @@
       const isDefault = draft.a === PRESETS[0].a && draft.b === PRESETS[0].b && draft.card === PRESETS[0].card && !ct.shelf && !ct.banner && !ct.bg && !ct.bannerFx && !ct.bgFx;
       const built = { a: draft.a, b: draft.b, card: draft.card, shelf: ct.shelf || '', banner: ct.banner || '', bannerFx: ct.bannerFx || null, bg: ct.bg || '', bgFx: ct.bgFx || null, dim: draft.dim };
       const col = colOf();
-      if (scope === 'col' && col) col.theme = built;                       // yalnızca bu koleksiyon; diğerleri ve ana tasarım etkilenmez
+      if (scope === 'col' && col) { col.theme = built; col.avatar = draftAv || ''; }                       // yalnızca bu koleksiyon; diğerleri ve ana tasarım etkilenmez
       else appState.profile.theme = isDefault ? null : built;
       appState.profile.social = cleanSocial(draft.social);
       await savePersistentState(appState, true);
@@ -339,12 +350,14 @@
     const card = $('view-profile') && $('view-profile').querySelector('section > div');
     if (card && !light) { const ob = card.querySelector(':scope > .tf-banner'); if (ob) ob.remove(); const nb = bannerEl(ct, 1.5); if (nb) card.insertBefore(nb, card.firstChild); }
   }
-  let scope = 'all';
+  let scope = 'all', draftAv = '';
+  function paintAv() { const e = $('tt-av-prev'); if (!e) return; e.style.backgroundImage = draftAv ? `url("${draftAv.replace(/"/g, '%22')}")` : ''; e.textContent = draftAv ? '' : 'genel'; }
   function setScope(v) {
     scope = v; const col = colOf();
     const bc = $('tt-scope-col'), ba = $('tt-scope-all'); if (!bc) return;
     bc.textContent = col ? `Yalnızca bu koleksiyon: “${col.name}”` : 'Yalnızca bu koleksiyon';
     bc.classList.toggle('on', v === 'col'); ba.classList.toggle('on', v === 'all');
+    { const as = $('tt-av-sec'); if (as) as.style.display = v === 'col' && col ? '' : 'none'; }
     $('tt-scope-note').textContent = v === 'col' ? 'Diğer koleksiyonların ve ana tasarımın görünümü değişmez.' + (col && col.theme ? ' Bu koleksiyonun özel tasarımı var.' : '') : 'Kendi tasarımı olmayan tüm koleksiyonlar bu tasarımı kullanır.';
   }
   function openCustomize() {
@@ -360,6 +373,7 @@
       bannerMode: !t.banner && fxCss(t.bannerFx) ? t.bannerFx.m : 'image', bannerC1: bf.c1, bannerC2: bf.c2, bannerAng: bf.ang,
       bgMode: !t.bg && fxCss(t.bgFx) ? t.bgFx.m : 'image', bgC1: gf.c1, bgC2: gf.c2, bgAng: gf.ang,
       social: Object.assign({}, appState.profile.social || {}) };
+    draftAv = col ? (col.avatar || '') : ''; paintAv();
     draft_src = {}; m.classList.remove('hidden'); m.classList.add('flex'); $('tt-err').classList.add('hidden');
     sync();
   }

@@ -1809,7 +1809,8 @@
               shelves: normalizeShelves(c.shelves, normalizeCustomCats(c.customCats)),
               shelfMeta: normalizeShelfMeta(c.shelfMeta),
               shelfOrder: Array.isArray(c.shelfOrder) ? c.shelfOrder.map(String) : [],
-              theme: c.theme && typeof c.theme === 'object' ? c.theme : null   // koleksiyona özel tasarım (yoksa profil teması)
+              theme: c.theme && typeof c.theme === 'object' ? c.theme : null,   // koleksiyona özel tasarım (yoksa profil teması)
+              avatar: typeof c.avatar === 'string' ? c.avatar : ''   // koleksiyona özel profil fotoğrafı (boşsa genel fotoğraf)
             }))
         : [];
 

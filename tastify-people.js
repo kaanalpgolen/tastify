@@ -75,7 +75,7 @@
     const lib = D.libs.get(handle), u = D.users.find((x) => x.handle === handle);
     if (!lib && !u) return null;
     const L = (lib && lib.lib) || {}; const items = L.items || [];
-    const cols = (L.cols && L.cols.length) ? L.cols.map((c) => ({ id: c.id, name: c.n, by: Object.fromEntries(TYPES.map((t) => [t, ((c.c || {})[t] || []).map((i) => items[i]).filter(Boolean)])) })) : [{ id: 'main', name: 'Tüm İçerikler', by: groupBy(items) }];
+    const cols = (L.cols && L.cols.length) ? L.cols.map((c) => ({ id: c.id, name: c.n, theme: c.th || null, avatar: c.av || '', sm: c.sm || null, by: Object.fromEntries(TYPES.map((t) => [t, ((c.c || {})[t] || []).map((i) => items[i]).filter(Boolean)])) })) : [{ id: 'main', name: 'Tüm İçerikler', by: groupBy(items) }];
     return { handle, name: (u && u.name) || L.name || handle, bio: (u && u.bio) || L.bio || '', avatar: (u && u.avatar) || '', crew: !!(u && u.crew), sim: false, items, ix: TT().index({ handle, items }), cols, pro: !!L.pro, hideCrossing: !!L.hideCrossing, theme: L.theme || null, social: L.social || {} };
   }
   const toTile = (it) => ({ title: it.n, subtitle: it.s, image: it.i, rating: it.r, liked: !!it.l, genres: it.g || [], year: it.y, desc: it.d });
@@ -275,13 +275,16 @@ const dkey = (h) => String(h || '').replace(/^@/, '').toLowerCase();
         body.innerHTML = '';
         const head = document.createElement('div');
         head.className = 'rounded-3xl bg-[#161122] border border-purple-500/30 p-5 sm:p-6 space-y-4';
-        head.innerHTML = `<div class="flex flex-col md:flex-row gap-5 md:items-center md:justify-between"><div class="flex items-center gap-4 min-w-0"><div class="w-24 h-24 rounded-3xl bg-gradient-to-tr from-[#7C3AED] to-[#84CC16] p-[2px] flex-shrink-0"><div class="w-full h-full rounded-[22px] bg-[#0D0A14] flex items-center justify-center text-3xl font-black text-lime-300 brand-font overflow-hidden">${avatar(p)}</div></div>
+        head.setAttribute('data-keep-anim', '1'); head.innerHTML = `<div class="flex flex-col md:flex-row gap-5 md:items-center md:justify-between"><div class="flex items-center gap-4 min-w-0"><div class="w-24 h-24 rounded-3xl bg-gradient-to-tr from-[#7C3AED] to-[#84CC16] p-[2px] flex-shrink-0"><div class="w-full h-full rounded-[22px] bg-[#0D0A14] flex items-center justify-center text-3xl font-black text-lime-300 brand-font overflow-hidden">${avatar(p)}</div></div>
           <div class="min-w-0 space-y-1"><h3 class="text-xl sm:text-2xl font-extrabold text-white">${esc(p.name)}${p.crew ? crewTag() : ''}</h3><p class="text-xs font-bold text-purple-300/80">@${esc(p.handle)}${p.sim ? ' • <span class="text-purple-200">Demo profil</span>' : ''}</p><p class="text-sm text-purple-100/90">${esc(p.bio || 'Henüz bir biyografi yazılmamış.')}</p>
           ${m ? `<p class="text-sm font-extrabold ${pctColor(m.overall)}">%${m.overall} zevk uyumu • ${m.shared} ortak içerik</p>` : '<p class="text-xs text-purple-300/65">Uyum hesabı için kütüphanene içerik ekle.</p>'}</div></div>
           <div class="flex flex-wrap gap-2 md:justify-end" id="fp-actions">${opts.decide ? '<div id="fp-decide" class="w-full md:w-72"></div>' : friendBtn(p)}${p.sim ? '' : `<button type="button" data-3d class="${isFriend && p.pro ? btnPri : btnOff}" title="${isFriend ? '' : '3D kütüphane yalnızca arkadaşlara açık'}">🧊 3D Kütüphane${isFriend ? '' : ' (arkadaşlara özel)'}</button>`}</div></div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${[['Toplam içerik', st.total], ['Ortalama puan', st.avg == null ? '—' : st.avg + '/100'], ['Beğenilen', st.liked], ['Koleksiyon', p.cols.length]].map(([k, v]) => `<div class="px-3 py-2.5 rounded-2xl bg-[#0D0A14]/90 border border-purple-500/25 text-center"><span class="block text-lg font-black text-white brand-font">${v}</span><span class="block text-[10px] text-purple-300/70">${k}</span></div>`).join('')}</div>`;
         body.appendChild(head);
-        if (window.TastifyProfile) TastifyProfile.decorate(head, p);
+        const curCol = view.col === 'all' ? null : p.cols.find((c) => c.id === view.col);
+        const pv = Object.assign({}, p, { theme: (curCol && curCol.theme) || p.theme });
+        if (curCol && curCol.avatar) { const ab = head.querySelector('.w-24 > div'); if (ab) ab.innerHTML = `<img src="${esc(curCol.avatar)}" class="w-full h-full object-cover" alt=""/>`; }
+        if (window.TastifyProfile) TastifyProfile.decorate(head, pv);
         bindFriendBtns(head);
         { const dz = head.querySelector('#fp-decide'); if (dz) decideBox(dz, p.handle, p.name); }
         const b3 = head.querySelector('[data-3d]'); if (b3) b3.addEventListener('click', () => open3D(p));
@@ -334,7 +337,8 @@ const dkey = (h) => String(h || '').replace(/^@/, '').toLowerCase();
           TYPES.forEach((t) => {
             const list = (col && col.by[t]) || []; if (!list.length) return;
             const wrap = document.createElement('div'); wrap.className = 'space-y-2'; wrap.dataset.shelf = t;
-            wrap.innerHTML = `<p class="text-sm font-extrabold text-white">${ICON[t]} ${LBL[t]} <span class="text-xs font-normal text-purple-300/65">${list.length} ${NOUN[t]}</span></p>`;
+            const smt = col && col.sm && col.sm[t]; if (smt && smt.c && /^#[0-9a-f]{6}$/i.test(smt.c)) wrap.style.cssText = `border-left:3px solid ${smt.c};padding-left:.6rem`;
+            wrap.innerHTML = `<p class="text-sm font-extrabold text-white">${ICON[t]} ${smt && smt.l ? esc(smt.l) : LBL[t]} <span class="text-xs font-normal text-purple-300/65">${list.length} ${NOUN[t]}</span></p>`;
             const grid = document.createElement('div'); grid.className = 'grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3';
             let shown = 0; const more = document.createElement('button'); more.type = 'button'; more.className = btnSec + ' mt-2';
             const paint = () => { list.slice(shown, shown + 30).forEach((it) => grid.appendChild(buildCoverTile(toTile(it), t, { shared: !!(me && me.keys.has(t + '::' + (window.TastifyMeta ? TastifyMeta.norm(it.n) : it.n.toLowerCase()))) }))); shown = Math.min(list.length, shown + 30); more.style.display = shown >= list.length ? 'none' : ''; more.textContent = `Daha fazla göster (${list.length - shown})`; };

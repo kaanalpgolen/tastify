@@ -113,6 +113,8 @@
     if (acts.length) refreshFeed();
   }
   function isPro() { return !!S.crew || localStorage.getItem('tastify_pro') === '1'; }
+  // raf başlık/renk özelleştirmeleri (yalnızca dolu olanlar)
+  function shelfMetaOf(c) { const o = {}; Object.keys(c.shelfMeta || {}).forEach((k) => { const m = c.shelfMeta[k] || {}; if (m.label || m.color) o[typeOfCat(k)] = { l: m.label || '', c: m.color || '' }; }); return Object.keys(o).length ? o : null; }
   function libPayload() {
     const map = new Map(), order = [];
     (appState.collections || []).forEach((c) => Object.keys(c.shelves || {}).forEach((cat) => (c.shelves[cat] || []).forEach((it) => {
@@ -120,7 +122,7 @@
       if (!map.has(k)) { map.set(k, order.length); order.push({ t: type, n: it.title, s: it.subtitle || '', r: it.rating, l: it.liked ? 1 : 0, g: it.genres || [], y: it.year || '', i: safeImg(it.image), d: (it.desc || '').slice(0, 300), v: (it.review || '').slice(0, 400) }); }
     })));
     // koleksiyonlar: içerikler yukarıdaki listeye indeksle bağlanır (boyut küçük kalır)
-    const cols = (appState.collections || []).map((c) => { const by = {}; Object.keys(c.shelves || {}).forEach((cat) => { const type = typeOfCat(cat); (c.shelves[cat] || []).forEach((it) => { const ix = map.get(itemKey(type, it.title)); if (ix != null) (by[type] = by[type] || []).push(ix); }); }); return { id: c.id, n: c.name, c: by }; });
+    const cols = (appState.collections || []).map((c) => { const by = {}; Object.keys(c.shelves || {}).forEach((cat) => { const type = typeOfCat(cat); (c.shelves[cat] || []).forEach((it) => { const ix = map.get(itemKey(type, it.title)); if (ix != null) (by[type] = by[type] || []).push(ix); }); }); return { id: c.id, n: c.name, c: by, th: c.theme || null, av: c.avatar || '', sm: shelfMetaOf(c) }; });
     return { name: appState.profile.name, bio: appState.profile.bio, theme: publicTheme(appState.profile.theme), social: appState.profile.social || {}, items: order, cols, pro: isPro(), hideCrossing: !!(appState.radarSettings && appState.radarSettings.hideCrossing) };
   }
   async function publishLib() {
