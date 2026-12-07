@@ -121,7 +121,7 @@
     })));
     // koleksiyonlar: içerikler yukarıdaki listeye indeksle bağlanır (boyut küçük kalır)
     const cols = (appState.collections || []).map((c) => { const by = {}; Object.keys(c.shelves || {}).forEach((cat) => { const type = typeOfCat(cat); (c.shelves[cat] || []).forEach((it) => { const ix = map.get(itemKey(type, it.title)); if (ix != null) (by[type] = by[type] || []).push(ix); }); }); return { id: c.id, n: c.name, c: by }; });
-    return { name: appState.profile.name, bio: appState.profile.bio, theme: appState.profile.theme || null, social: appState.profile.social || {}, items: order, cols, pro: isPro(), hideCrossing: !!(appState.radarSettings && appState.radarSettings.hideCrossing) };
+    return { name: appState.profile.name, bio: appState.profile.bio, theme: publicTheme(appState.profile.theme), social: appState.profile.social || {}, items: order, cols, pro: isPro(), hideCrossing: !!(appState.radarSettings && appState.radarSettings.hideCrossing) };
   }
   async function publishLib() {
     try {
@@ -139,6 +139,9 @@
     clearTimeout(libTimer); libTimer = setTimeout(publishLib, 2500);
     return r;
   };
+
+  // Herkese açık özetten çok büyük (GIF) görselleri çıkar: listeyi çeken herkesin indirmesini önler
+  function publicTheme(t) { if (!t) return null; const o = Object.assign({}, t); ['banner', 'bg'].forEach((k) => { if (typeof o[k] === 'string' && o[k].startsWith('data:') && o[k].length > 400 * 1024 * 1.4) o[k] = ''; }); return o; }
 
   /* ---------------- Etkinlik akışı ---------------- */
   const VERB = { added: 'kütüphanesine ekledi', rated: 'puanladı', liked: 'beğendi', removed: 'kütüphanesinden çıkardı', created_collection: 'yeni koleksiyon oluşturdu', imported: 'içe aktardı' };
