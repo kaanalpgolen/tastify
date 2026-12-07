@@ -25,7 +25,7 @@
       setKnown(data._savedAt || known); pending = false; lastErr = '';
     } catch (e) { pending = true; lastErr = String(e && e.message || e); console.warn('Bulut senkronu başarısız:', lastErr); }
   }
-  function schedule() { if (!cloud() || !ready || pulling) return; pending = true; clearTimeout(timer); timer = setTimeout(push, 2000); }
+  function schedule() { if (!cloud() || !ready || pulling) return; pending = true; clearTimeout(timer); timer = setTimeout(push, 5000); }
 
   const prevSave = window.savePersistentState;
   window.savePersistentState = async function () { const r = await prevSave.apply(this, arguments); schedule(); return r; };

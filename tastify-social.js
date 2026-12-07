@@ -217,7 +217,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     buildAccountMenu();
     const iv = setInterval(() => { if (typeof stateLoaded !== 'undefined' && stateLoaded) { clearInterval(iv); snap = snapshot(appState); publishLib(); refreshFeed(); } }, 150);
-    setInterval(() => { if (document.visibilityState === 'visible' && currentRoute === 'home') refreshFeed(); }, 20000);
+    setInterval(() => { if (document.visibilityState === 'visible' && currentRoute === 'home') refreshFeed(); }, 45000);
   });
   window.addEventListener('storage', () => {});
 })();

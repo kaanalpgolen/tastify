@@ -334,15 +334,36 @@ const dkey = (h) => String(h || '').replace(/^@/, '').toLowerCase();
         {
           const col = view.col === 'all' ? { by: groupBy(p.items), name: 'Tüm raflar' } : p.cols.find((c) => c.id === view.col);
           const s = sec('Raflar', col ? col.name : ''); s.id = 'fp-shelves';
+          // Kendi profilindeki raf tasarımının aynısı (salt okunur): bölüm kartı + kapaklar + raf çizgisi + raf rengi
+          const baseShelf = ((curCol && curCol.theme) || p.theme || {}).shelf || '';
+          const lumOf = (h) => { const n = parseInt(h.slice(1), 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+          const HX = /^#[0-9a-f]{6}$/i;
+          let no = 0;
           TYPES.forEach((t) => {
             const list = (col && col.by[t]) || []; if (!list.length) return;
-            const wrap = document.createElement('div'); wrap.className = 'space-y-2'; wrap.dataset.shelf = t;
-            const smt = col && col.sm && col.sm[t]; if (smt && smt.c && /^#[0-9a-f]{6}$/i.test(smt.c)) wrap.style.cssText = `border-left:3px solid ${smt.c};padding-left:.6rem`;
-            wrap.innerHTML = `<p class="text-sm font-extrabold text-white">${ICON[t]} ${smt && smt.l ? esc(smt.l) : LBL[t]} <span class="text-xs font-normal text-purple-300/65">${list.length} ${NOUN[t]}</span></p>`;
-            const grid = document.createElement('div'); grid.className = 'grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3';
-            let shown = 0; const more = document.createElement('button'); more.type = 'button'; more.className = btnSec + ' mt-2';
-            const paint = () => { list.slice(shown, shown + 30).forEach((it) => grid.appendChild(buildCoverTile(toTile(it), t, { shared: !!(me && me.keys.has(t + '::' + (window.TastifyMeta ? TastifyMeta.norm(it.n) : it.n.toLowerCase()))) }))); shown = Math.min(list.length, shown + 30); more.style.display = shown >= list.length ? 'none' : ''; more.textContent = `Daha fazla göster (${list.length - shown})`; };
-            more.addEventListener('click', paint); paint(); wrap.appendChild(grid); wrap.appendChild(more); s.appendChild(wrap);
+            const cat = (typeof findCategory === 'function' && findCategory(t)) || null;
+            const smt = col && col.sm && col.sm[t]; no++;
+            const sec2 = document.createElement('section'); sec2.className = 'shelf-unit rounded-3xl p-5 sm:p-6 transition mt-3'; sec2.dataset.shelf = t;
+            const sc = HX.test((smt && smt.c) || '') ? smt.c : (HX.test(baseShelf) ? baseShelf : '');
+            if (sc) { sec2.style.setProperty('--tf-shelf', sc); sec2.classList.add('tf-shelfc'); if (lumOf(sc) > 0.45) sec2.classList.add('tf-shelf-light'); }
+            sec2.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3 mb-5"><div class="flex items-center gap-3"><span class="w-7 h-7 rounded-xl bg-purple-600/30 border border-purple-400/35 text-xs font-black text-lime-300 flex items-center justify-center">${String(no).padStart(2, '0')}</span><div class="flex items-center gap-2.5"><h3 class="text-lg sm:text-xl font-extrabold text-white tracking-tight">${smt && smt.l ? esc(smt.l) : ICON[t] + ' ' + LBL[t]}</h3><span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/5 text-purple-200 border border-purple-400/20">${list.length} ${NOUN[t]}</span></div></div></div><div class="shelf-stage"><div class="shelf-items-row shelf-scroll flex items-end gap-3.5 sm:gap-4 overflow-x-auto pt-4 pb-3 px-2 min-h-[188px]"></div><div class="shelf-plank"></div></div>`;
+            const row = sec2.querySelector('.shelf-items-row'); let shown = 0;
+            const more = document.createElement('button'); more.type = 'button'; more.className = btnSec + ' mt-3';
+            const paint = () => {
+              list.slice(shown, shown + 40).forEach((it, k) => {
+                const tile = Object.assign(toTile(it), { id: 'f' + (shown + k) });
+                let el;
+                if (cat && typeof createShelfItemElement === 'function') { el = createShelfItemElement(cat, tile); el = el.cloneNode(true); }   // kendi tıklama davranışı (düzenleme penceresi) bu görünümde kapalı
+                else { el = document.createElement('div'); el.className = 'media-front-cover'; el.innerHTML = `<img src="${esc(tile.image || '')}" class="front-cover-artwork" alt="">`; }
+                el.style.cursor = 'pointer'; el.title = tile.title + (tile.rating != null ? ' • ' + tile.rating + '/100' : '');
+                if (me && me.keys.has(t + '::' + (window.TastifyMeta ? TastifyMeta.norm(it.n) : it.n.toLowerCase()))) el.style.outline = '2px solid #a3e635';
+                el.addEventListener('click', () => { if (window.openContentPage) openContentPage(t, tile); });
+                const img = el.querySelector('img'); if (img) img.loading = 'lazy';
+                row.appendChild(el);
+              });
+              shown = Math.min(list.length, shown + 40); more.style.display = shown >= list.length ? 'none' : ''; more.textContent = `Daha fazla göster (${list.length - shown})`;
+            };
+            more.addEventListener('click', paint); paint(); sec2.appendChild(more); s.appendChild(sec2);
           });
           if (!p.items.length) s.insertAdjacentHTML('beforeend', '<p class="text-xs text-purple-300/60 rounded-2xl border border-dashed border-purple-500/30 p-4">Bu kullanıcı henüz kütüphanesine içerik eklememiş.</p>');
         }
@@ -420,7 +441,7 @@ const dkey = (h) => String(h || '').replace(/^@/, '').toLowerCase();
     });
     setTab('app');
     const iv = setInterval(() => { if (typeof stateLoaded !== 'undefined' && stateLoaded) { clearInterval(iv); load().then(updateBadge); } }, 200);
-    setInterval(() => { if (document.visibilityState === 'visible') load(true).then(() => { if (typeof currentRoute !== 'undefined' && currentRoute === 'friends') renderFriends(); }); }, 25000);
+    setInterval(() => { if (document.visibilityState === 'visible') load(true).then(() => { if (typeof currentRoute !== 'undefined' && currentRoute === 'friends') renderFriends(); }); }, 60000);
   });
   window.addEventListener('tastify:library-published', () => { D.at = 0; });
 
