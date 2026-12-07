@@ -1,0 +1,26 @@
+/* TASTIFY – Sunum teması (koyu kart + neon yeşil çerçeve + Montserrat/DM Sans) */
+:root { --g:#40e46e; --p:#a06cf0; --card:#130c2b; --deep:#0b0716; }
+body { font-family:'DM Sans',sans-serif !important; background-color:var(--deep) !important;
+  background-image: radial-gradient(circle at 8% 6%, rgba(124,58,237,.5), transparent 40%),
+                    radial-gradient(circle at 94% 16%, rgba(64,228,110,.24), transparent 36%),
+                    radial-gradient(circle at 50% 94%, rgba(124,58,237,.38), transparent 50%) !important; }
+h1,h2,h3,.brand-font { font-family:'Montserrat',sans-serif !important; font-weight:800 !important; letter-spacing:-.01em; }
+header { background:rgba(11,7,22,.94) !important; border-bottom:2px solid rgba(64,228,110,.4) !important; }
+nav[aria-label] { background:rgba(11,7,22,.96) !important; border-top:2px solid rgba(64,228,110,.4) !important; }
+/* kartlar: sunumdaki koyu kart + yeşil çerçeve */
+[class*="bg-[#161122]"].rounded-3xl, [class*="from-[#161122]"].rounded-3xl, .shelf-unit, .rounded-3xl.p-4, .rounded-3xl.p-5 {
+  background:var(--card) !important; border:2px solid rgba(64,228,110,.55) !important; border-radius:32px !important;
+  box-shadow:0 22px 55px -22px rgba(0,0,0,.9) !important; }
+[class*="bg-[#0D0A14]"].rounded-2xl { background:#0f0922 !important; border-color:rgba(160,108,240,.35) !important; }
+.shelf-plank { border-top:1px solid rgba(64,228,110,.55) !important; }
+/* neon renkleri sunumun yeşiline çek */
+.text-lime-300,.text-lime-400 { color:var(--g) !important; }
+.bg-lime-400 { background-color:var(--g) !important; color:#0b0716 !important; }
+[class*="border-lime-400"] { border-color:rgba(64,228,110,.6) !important; }
+[class*="from-[#84CC16]"] { background-image:linear-gradient(90deg,#40e46e,#7ef09b) !important; color:#0b0716 !important; }
+[class*="from-[#7C3AED]"][class*="to-[#84CC16]"] { background-image:linear-gradient(135deg,#a06cf0,#40e46e) !important; }
+.text-purple-200,.text-purple-300 { color:#d9ccff !important; }
+/* etiketler ve butonlar daha yuvarlak */
+.rounded-xl { border-radius:16px !important; } .rounded-2xl { border-radius:22px !important; }
+input,textarea,select { font-family:'DM Sans',sans-serif !important; }
+::selection { background:var(--g); color:#0b0716; }
