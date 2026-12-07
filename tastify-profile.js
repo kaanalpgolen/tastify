@@ -192,10 +192,10 @@
           <p id="tt-scope-note" class="text-[11px] text-purple-300/65"></p></section>
         <section id="tt-av-sec" class="space-y-2"><h4 class="text-xs font-extrabold uppercase tracking-wider text-purple-200">Bu koleksiyonun profil fotoğrafı</h4>
           <div class="flex items-center gap-3"><div id="tt-av-prev" class="w-14 h-14 rounded-2xl border border-purple-500/40 bg-[#0D0A14] bg-cover bg-center flex items-center justify-center text-[10px] text-purple-300/70"></div>
-          <button type="button" id="tt-av-btn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-purple-600/30 border border-purple-400/40 text-white">Fotoğraf / GIF seç</button>
+          <button type="button" id="tt-av-btn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-purple-600/30 border border-purple-400/40 text-white">Fotoğraf seç</button>
           <button type="button" id="tt-av-rm" class="px-3 py-2 rounded-xl text-xs font-bold bg-white/5 border border-white/10 text-purple-200">Genel fotoğrafa dön</button>
           <input type="file" id="tt-av-file" accept="image/*" class="hidden"></div>
-          <p class="text-[11px] text-purple-300/65">Yalnızca “bu koleksiyon” seçiliyken geçerli. Koleksiyonu açınca ve arkadaşların o koleksiyona bakınca bu fotoğraf görünür (GIF en fazla 2 MB).</p></section>
+          <p class="text-[11px] text-purple-300/65">Yalnızca “bu koleksiyon” seçiliyken geçerli. Koleksiyonu açınca ve arkadaşların o koleksiyona bakınca bu fotoğraf görünür.</p></section>
         <section class="space-y-2.5"><h4 class="text-xs font-extrabold uppercase tracking-wider text-purple-200">Renk paleti</h4><div id="tt-presets" class="flex flex-wrap gap-2"></div>
           <div class="flex flex-wrap items-end gap-4 pt-1">
             <label class="text-[11px] font-bold text-purple-200 space-y-1 block">Vurgu<br/><input type="color" id="tt-a"/></label>

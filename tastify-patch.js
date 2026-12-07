@@ -87,10 +87,6 @@
   /* ---------- görselleri küçült (kota taşmasını önler) ---------- */
   window.readImageFileAsDataUrl = function (file, cb) {
     if (!file || !file.type || file.type.indexOf('image/') !== 0) return;
-    if (file.type === 'image/gif' && file.size <= 2 * 1024 * 1024) {   // GIF: hareketi korumak için olduğu gibi (profil fotoğrafı listelerde herkese gittiği için 2 MB sınırı)
-      var fr = new FileReader(); fr.onload = function () { cb(String(fr.result)); }; fr.readAsDataURL(file); return;
-    }
-    if (file.type === 'image/gif' && typeof showToast === 'function') showToast('GIF 2 MB üstü olduğu için sabit görsele çevrildi. Hareketli kalması için daha küçük GIF seç.');
     var url = URL.createObjectURL(file), im = new Image();
     im.onload = function () {
       var s = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement('canvas');
@@ -101,6 +97,50 @@
     im.onerror = function () { URL.revokeObjectURL(url); };
     im.src = url;
   };
+
+
+  /* ---------- profil fotoğrafı GIF'leri kaldırıldı: eski GIF fotoğraflar tek kare JPEG'e çevrilir (site hızlansın) ---------- */
+  (function () {
+    function still(u) {
+      return new Promise(function (res) {
+        var im = new Image();
+        im.onload = function () { try { var m = Math.min(1, 512 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * m)); c.height = Math.max(1, Math.round(im.naturalHeight * m)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.86)); } catch (e) { res(''); } };
+        im.onerror = function () { res(''); }; im.src = u;
+      });
+    }
+    var iv = setInterval(async function () {
+      if (typeof stateLoaded === 'undefined' || !stateLoaded || typeof appState === 'undefined' || !appState.profile) return;
+      clearInterval(iv); var ch = false;
+      try {
+        if (/^data:image\/gif/.test(appState.profile.avatar || '')) { var a = await still(appState.profile.avatar); if (a) { appState.profile.avatar = a; ch = true; } }
+        for (var k = 0; k < (appState.collections || []).length; k++) { var c = appState.collections[k]; if (/^data:image\/gif/.test(c.avatar || '')) { var b = await still(c.avatar); c.avatar = b || ''; ch = true; } }
+        if (ch) { await savePersistentState(appState, true); if (typeof renderProfileSection === 'function') renderProfileSection(); }
+      } catch (e) {}
+    }, 500);
+  })();
+
+  /* ---------- GIF profil fotoğrafları: listelerde durağan (ilk kare), yalnızca profil sayfalarında hareketli ---------- */
+  (function () {
+    var cache = {};
+    function freeze(im) {
+      var src = im.getAttribute('src') || '';
+      if (src.indexOf('data:image/gif') !== 0 || im.dataset.still === '1') return;
+      if (im.closest('#profile-avatar-box, [data-keep-anim]')) return;
+      if (cache[src]) { im.dataset.still = '1'; im.src = cache[src]; return; }
+      var t = new Image();
+      t.onload = function () {
+        try {
+          var c = document.createElement('canvas'); c.width = t.naturalWidth || 1; c.height = t.naturalHeight || 1;
+          c.getContext('2d').drawImage(t, 0, 0); cache[src] = c.toDataURL('image/png');
+          im.dataset.still = '1'; im.src = cache[src];
+        } catch (e) {}
+      };
+      t.src = src;
+    }
+    function scan(root) { if (root.nodeType !== 1) return; if (root.tagName === 'IMG') freeze(root); else if (root.querySelectorAll) root.querySelectorAll('img[src^="data:image/gif"]').forEach(freeze); }
+    new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.type === 'attributes') scan(m.target); else m.addedNodes.forEach(scan); }); })
+      .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+  })();
 
   /* kapanırken son bir kez yaz */
   window.addEventListener('beforeunload', function () { try { if (!stateLoaded) return; appState._savedAt = Date.now(); lsSet(K_STATE, JSON.stringify(appState)); lsSet(K_PROF, { profile: appState.profile, _savedAt: appState._savedAt }); } catch (e) {} });

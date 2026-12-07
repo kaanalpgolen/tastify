@@ -138,7 +138,7 @@
       })();
       await refreshing;
     };
-    const rest = async (path, opt) => { await fresh(); opt = Object.assign({}, opt); if (!opt.keepAuth) opt.headers = Object.assign({}, opt.headers, { Authorization: 'Bearer ' + tok() }); const r = await fetch(url + '/rest/v1/' + path, opt); if (!r.ok) throw new Error('Sunucu hatası ' + r.status); const t = await r.text(); return t ? JSON.parse(t) : null; };
+    const rest = async (path, opt) => { await fresh(); opt = Object.assign({}, opt); if (!opt.keepAuth) opt.headers = Object.assign({}, opt.headers, { Authorization: 'Bearer ' + tok() }); const ac = new AbortController(), to = setTimeout(() => ac.abort(), 30000); let r; try { r = await fetch(url + '/rest/v1/' + path, Object.assign(opt, { signal: ac.signal })); } catch (e) { throw new Error(e && e.name === 'AbortError' ? 'Sunucu 30 sn içinde yanıt vermedi' : (e && e.message) || 'Ağ hatası'); } finally { clearTimeout(to); } if (!r.ok) throw new Error('Sunucu hatası ' + r.status); const t = await r.text(); return t ? JSON.parse(t) : null; };
     return {
       mode: 'cloud',
       async login(handle, password) {
