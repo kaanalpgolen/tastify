@@ -139,11 +139,18 @@
   function renderOwn() {
     const view = $('view-profile'); if (!view || typeof appState === 'undefined' || !appState.profile) return;
     const t = activeTheme();
-    applyTheme(view, t, { isolate: true });
-    if (window.TastifyShelfColor) TastifyShelfColor.apply();
     const card = view.querySelector('section > div'); if (!card) return;
-    const oldB = card.querySelector(':scope > .tf-banner'); if (oldB) oldB.remove();
-    const b = valid(t) ? bannerEl(t, 1.5) : null; if (b) { b.style.margin = '-1.5rem -1.5rem 1.25rem'; card.insertBefore(b, card.firstChild); }
+    // Her 1,2 sn'de GIF/arka planı baştan kurmak siteyi kasıyordu: tasarım değişmediyse yeniden kurma
+    const sg = (v) => (typeof v === 'string' ? v.length + ':' + v.slice(-24) : '');
+    const key = t ? [t.a, t.b, t.card, t.shelf, t.dim, sg(t.banner), sg(t.bg), JSON.stringify(t.bannerFx || ''), JSON.stringify(t.bgFx || '')].join('|') : '-';
+    const intact = view.dataset.tfKey === key && (!(t && (t.bg || t.bgFx)) || view.querySelector(':scope > .tf-bgl')) && (!(t && (t.banner || t.bannerFx)) || card.querySelector(':scope > .tf-banner'));
+    if (!intact) {
+      applyTheme(view, t, { isolate: true });
+      if (window.TastifyShelfColor) TastifyShelfColor.apply();
+      const oldB = card.querySelector(':scope > .tf-banner'); if (oldB) oldB.remove();
+      const b = valid(t) ? bannerEl(t, 1.5) : null; if (b) { b.style.margin = '-1.5rem -1.5rem 1.25rem'; card.insertBefore(b, card.firstChild); }
+      view.dataset.tfKey = key;
+    }
     { const c = colOf(), im = $('profile-avatar-img'), ini = $('profile-avatar-initials');
       if (c && c.avatar && im) { if (im.getAttribute('src') !== c.avatar) im.src = c.avatar; im.classList.remove('hidden'); if (ini) ini.classList.add('hidden'); } }
     let soc = $('tf-social'); const bio = $('profile-bio');
