@@ -111,7 +111,7 @@
   `;
   const style = document.createElement('style'); style.textContent = STYLE; document.head.appendChild(style);
 
-  const GIF_MAX = 3 * 1024 * 1024, GIF_PUBLIC_MAX = 400 * 1024;   // GIF üst sınırı / başkalarına gösterilen profilde yer alabilecek en büyük GIF
+  const GIF_MAX = 3 * 1024 * 1024, GIF_PUBLIC_MAX = 3 * 1024 * 1024;   // GIF üst sınırı / başkalarına gösterilen profilde yer alabilecek en büyük GIF
   /* ---- görsel sıkıştırma (veri küçük kalsın: banner ~1200x400, arka plan ~1280 genişlik) ---- */
   function compress(file, maxW, maxH, quality, cover) {
     return new Promise((res, rej) => {
