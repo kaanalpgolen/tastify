@@ -111,7 +111,7 @@
   `;
   const style = document.createElement('style'); style.textContent = STYLE; document.head.appendChild(style);
 
-  const GIF_MAX = 3 * 1024 * 1024, GIF_PUBLIC_MAX = 3 * 1024 * 1024;   // GIF üst sınırı / başkalarına gösterilen profilde yer alabilecek en büyük GIF
+  const GIF_MAX = 15 * 1024 * 1024, GIF_PUBLIC_MAX = Infinity;   // GIF üst sınırı / başkalarına gösterilen profilde yer alabilecek en büyük GIF
   /* ---- görsel sıkıştırma (veri küçük kalsın: banner ~1200x400, arka plan ~1280 genişlik) ---- */
   function compress(file, maxW, maxH, quality, cover) {
     return new Promise((res, rej) => {
@@ -221,7 +221,7 @@
           if (f.size > GIF_MAX) { err(`GIF çok büyük (${(f.size / 1048576).toFixed(1)} MB). En fazla ${GIF_MAX / 1048576} MB; ezgif.com gibi bir araçla küçültebilirsin.`); return; }
           const url = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = () => rej(new Error('GIF okunamadı.')); fr.readAsDataURL(f); });
           draft_src[key] = ''; draft[key] = url; draft[key + 'Mode'] = 'image'; sync();
-          if (f.size > GIF_PUBLIC_MAX) err(`Bu GIF kendi ekranında hareketli görünür. ${Math.round(GIF_PUBLIC_MAX / 1024)} KB üstü olduğu için başkalarının gördüğü profilinde yer almaz (yavaşlatmasın diye). Başkalarında da görünsün istersen daha küçük bir GIF seç.`);
+          if (false) err(`Bu GIF kendi ekranında hareketli görünür. ${Math.round(GIF_PUBLIC_MAX / 1024)} KB üstü olduğu için başkalarının gördüğü profilinde yer almaz (yavaşlatmasın diye). Başkalarında da görünsün istersen daha küçük bir GIF seç.`);
           return;
         }
         const src = await compress(f, 1800, 1800, 0.88, false); draft_src[key] = src; await adjust(key, src); } catch (e) { err(e.message); } }); $(btn.replace('-btn', '-adj')).addEventListener('click', () => { const src = draft_src[key] || draft[key]; if (!src) return; if (/^data:image\/gif/.test(src)) { err('GIF olduğu için konumlandırılamaz (hareketi korumak için olduğu gibi kullanılır).'); return; } adjust(key, src); }); };

@@ -7,7 +7,7 @@
   const B = () => window.TastifyBackend, S = () => window.TASTIFY_SESSION;
   const cloud = () => B() && typeof B().loadState === 'function' && S() && S().mode === 'cloud' && S().uid;
   let known = 0, stale = false, ready = false, pulling = false, timer = null, pending = false, lastErr = '';
-  const MAX = 14 * 1024 * 1024;
+  const MAX = 40 * 1024 * 1024;
 
   async function push() {
     clearTimeout(timer); timer = null;
@@ -20,7 +20,7 @@
         return;
       }
       const data = JSON.parse(JSON.stringify(appState));
-      if (JSON.stringify(data).length > MAX) { lastErr = 'Veri çok büyük (14 MB sınırı): bulut senkronu atlandı.'; console.warn(lastErr); return; }
+      if (JSON.stringify(data).length > MAX) { lastErr = 'Veri çok büyük (40 MB sınırı): bulut senkronu atlandı.'; console.warn(lastErr); return; }
       await B().saveState(S(), data, data._savedAt || Date.now());
       setKnown(data._savedAt || known); pending = false; lastErr = '';
     } catch (e) { pending = true; lastErr = String(e && e.message || e); console.warn('Bulut senkronu başarısız:', lastErr); }

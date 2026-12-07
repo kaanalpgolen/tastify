@@ -141,7 +141,7 @@
   };
 
   // Herkese açık özetten çok büyük (GIF) görselleri çıkar: listeyi çeken herkesin indirmesini önler
-  function publicTheme(t) { if (!t) return null; const o = Object.assign({}, t); ['banner', 'bg'].forEach((k) => { if (typeof o[k] === 'string' && o[k].startsWith('data:') && o[k].length > 3 * 1024 * 1024 * 1.4) o[k] = ''; }); return o; }
+  function publicTheme(t) { return t || null; }
 
   /* ---------------- Etkinlik akışı ---------------- */
   const VERB = { added: 'kütüphanesine ekledi', rated: 'puanladı', liked: 'beğendi', removed: 'kütüphanesinden çıkardı', created_collection: 'yeni koleksiyon oluşturdu', imported: 'içe aktardı' };
