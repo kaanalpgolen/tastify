@@ -89,7 +89,7 @@
     if (img && /^data:image\/gif/.test(t.banner)) {
       // GIF kırpılmasın: tamamı görünür (kenarlarda bulanık dolgu), yükseklik GIF oranına göre, en çok 20rem
       d.classList.add('tf-banner-gif'); d.style.cssText = `margin:-${pad}rem -${pad}rem 1.25rem;width:calc(100% + ${pad * 2}rem);aspect-ratio:3 / 1`;
-      d.innerHTML = `<div class="tf-bfill" style="background-image:${u}"></div><div class="tf-bimg" style="background-image:${u}"></div>`;
+      ['tf-bfill', 'tf-bimg'].forEach((c) => { const e = document.createElement('div'); e.className = c; e.style.backgroundImage = u; d.appendChild(e); });   // DOM ile kur (veri adresindeki tırnaklar HTML'i bozmasın)
       const pr = new Image(); pr.onload = () => { if (pr.naturalWidth && pr.naturalHeight) d.style.aspectRatio = pr.naturalWidth + ' / ' + pr.naturalHeight; }; pr.src = t.banner;
       return d;
     }
