@@ -149,6 +149,9 @@
         const p = (prof && prof[0]) || {};
         return { handle, name: p.name || handle, crew: !!p.crew, token: j.access_token, refresh: j.refresh_token, uid: j.user && j.user.id, exp: Date.now() + (j.expires_in || 3600) * 1000, mode: 'cloud' };
       },
+      /* Hesabın tüm kütüphane/profil durumu (cihazlar arası senkron) — tablo: user_states, RLS: yalnızca sahibi */
+      async loadState(s) { const rows = (await rest('user_states?select=data,updated_at&user_id=eq.' + encodeURIComponent(s.uid), { headers: hdr() })) || []; return rows[0] ? { data: rows[0].data, at: Date.parse(rows[0].updated_at) } : null; },
+      async saveState(s, data, at) { await rest('user_states', { method: 'POST', headers: hdr({ Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify({ user_id: s.uid, data, updated_at: new Date(at).toISOString() }) }); },
       async listUsers() { return (await rest('profiles?select=handle,name,avatar,bio,crew', { headers: hdr() })) || []; },
       async saveProfile(s, p) { await rest('profiles?handle=eq.' + s.handle, { method: 'PATCH', headers: hdr({ Prefer: 'return=minimal' }), body: JSON.stringify({ name: p.name, avatar: p.avatar, bio: p.bio }) }); },
       async pushActivity(s, act) { await rest('activities', { method: 'POST', headers: hdr({ Prefer: 'return=minimal' }), body: JSON.stringify({ user_id: s.uid, handle: s.handle, data: act }) }); },
