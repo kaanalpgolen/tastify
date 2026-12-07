@@ -87,6 +87,10 @@
   /* ---------- görselleri küçült (kota taşmasını önler) ---------- */
   window.readImageFileAsDataUrl = function (file, cb) {
     if (!file || !file.type || file.type.indexOf('image/') !== 0) return;
+    if (file.type === 'image/gif' && file.size <= 2 * 1024 * 1024) {   // GIF: hareketi korumak için olduğu gibi (profil fotoğrafı listelerde herkese gittiği için 2 MB sınırı)
+      var fr = new FileReader(); fr.onload = function () { cb(String(fr.result)); }; fr.readAsDataURL(file); return;
+    }
+    if (file.type === 'image/gif' && typeof showToast === 'function') showToast('GIF 2 MB üstü olduğu için sabit görsele çevrildi. Hareketli kalması için daha küçük GIF seç.');
     var url = URL.createObjectURL(file), im = new Image();
     im.onload = function () {
       var s = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement('canvas');
