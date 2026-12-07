@@ -105,7 +105,8 @@
   .tf-bgl::after{content:'';position:absolute;inset:0;background:rgba(11,7,22,var(--tf-dim,.6))}
   .tt-mode{padding:6px 12px;border-radius:999px;font-size:11px;font-weight:800;cursor:pointer;background:rgba(255,255,255,.05);color:#e9d5ff;border:1px solid rgba(167,139,250,.3)}
   .tt-mode.on{background:#a3e635;color:#0d0a14;border-color:#a3e635}
-  .tf-banner{height:9rem;background-size:cover;background-position:center;border-bottom:1px solid color-mix(in srgb,var(--tf-b,#7c3aed) 40%,transparent)}
+  :has(> .tf-banner){overflow:hidden;isolation:isolate}
+  .tf-banner{border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;position:relative;z-index:0;max-width:none;height:9rem;background-size:cover;background-position:center;border-bottom:1px solid color-mix(in srgb,var(--tf-b,#7c3aed) 40%,transparent)}
   @media(min-width:640px){.tf-banner{height:11rem}}
   #tf-theme-modal input[type=color]{width:44px;height:36px;padding:0;border:1px solid #7c3aed66;border-radius:10px;background:none;cursor:pointer}
   `;
