@@ -133,6 +133,24 @@
     if (pre && GUEST) { sessionStorage.removeItem('tf_prefill'); show('login', '', pre); }
   });
 
+  /* Giriş yapılmışsa: kayıtlı veri buluttan gelene kadar sayfa boş (0 içerik) görünmesin, "Yükleniyor" göster. */
+  if (!window.TASTIFY_GUEST) {
+    const st = document.createElement('style');
+    st.textContent = 'body.tf-loading [id^="view-"]{opacity:.15;pointer-events:none;transition:opacity .2s}#tf-loadbar{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:9000;padding:8px 16px;border-radius:999px;background:#161122;border:1px solid rgba(132,204,22,.6);color:#d9f99d;font-size:12px;font-weight:800;box-shadow:0 6px 24px rgba(0,0,0,.5)}';
+    document.head.appendChild(st);
+    document.addEventListener('DOMContentLoaded', () => {
+      document.body.classList.add('tf-loading');
+      const bar = document.createElement('div'); bar.id = 'tf-loadbar'; bar.textContent = 'Kütüphanen yükleniyor…'; document.body.appendChild(bar);
+      const t0 = Date.now();
+      const iv = setInterval(() => {
+        if ((typeof stateLoaded !== 'undefined' && stateLoaded) || Date.now() - t0 > 20000) {
+          clearInterval(iv);
+          setTimeout(() => { document.body.classList.remove('tf-loading'); bar.remove(); }, 120);   // refreshCurrentView önce çizsin
+        }
+      }, 60);
+    });
+  }
+
   if (!GUEST) return;
 
   /* ===================== Misafir modu ===================== */
@@ -185,4 +203,5 @@
   window.renderHomeMatches = function () { paintCta(); };   // eşleşmeler hesaba bağlıdır: yalnızca bilgilendirme kartı
 
   document.addEventListener('DOMContentLoaded', () => { headerBtn(); });
+
 })();
