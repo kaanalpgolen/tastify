@@ -4,15 +4,23 @@
   'use strict';
   const TYPES = ['movies', 'series', 'comics', 'music', 'games'];
   const LBL = { movies: 'Filmler', series: 'Diziler', comics: 'Kitaplar', music: 'Müzikler', games: 'Oyunlar' };
+  const PAGE_LBL = { movies: 'Filmin sayfasına git', series: 'Dizinin sayfasına git', comics: 'Kitabın sayfasına git', music: 'Müziğin sayfasına git', games: 'Oyunun sayfasına git' };
   const NOUN = { movies: 'Film', series: 'Dizi', comics: 'Kitap', music: 'Müzik', games: 'Oyun' };
+  // floor: wood|tile|concrete|carpet • wall: plain|panel|brick|stripe • rug: orta halı rengi • lamp: tavan lambası rengi • sky: uç duvardaki pencere (day|night|none)
   const TEMPLATES = {
-    minimal: { name: 'Modern Minimalist', wall: '#d9dbe3', wall2: '#c6c9d6', floor: '#a9adbb', floor2: '#9a9eae', ceil: '#eceef5', shelf: '#f7f7fb', edge: '#ffffff', back: '#e6e8f0', accent: '#7C3AED', text: '#2a2540', light: .25 },
-    wood: { name: 'Klasik Ahşap', wall: '#4a3020', wall2: '#3a2417', floor: '#5b3a22', floor2: '#4a2e1a', ceil: '#2c1b10', shelf: '#8a5a33', edge: '#b07a49', back: '#3b2415', accent: '#e6b36a', text: '#f2e0c4', light: .45 },
-    neon: { name: 'Fütüristik Oyun Odası', wall: '#0d0a1c', wall2: '#080614', floor: '#0b0818', floor2: '#120d27', ceil: '#05040d', shelf: '#1a1233', edge: '#84CC16', back: '#0a0716', accent: '#a78bfa', text: '#d9f99d', light: .6 },
-    cinema: { name: 'Sinema Arşivi', wall: '#3a0d14', wall2: '#2a080e', floor: '#1b1213', floor2: '#251a1b', ceil: '#140708', shelf: '#2a2a2f', edge: '#d4af37', back: '#1a0a0d', accent: '#d4af37', text: '#f5e6b8', light: .5 },
-    vinyl: { name: 'Plak Odası', wall: '#5a3b24', wall2: '#46301f', floor: '#6b4a2c', floor2: '#7a5733', ceil: '#3a2616', shelf: '#c68a45', edge: '#f0b35c', back: '#3a2616', accent: '#f97316', text: '#ffe7c2', light: .5 }
+    minimal: { name: 'Modern Minimalist', wall: '#d9dbe3', wall2: '#c6c9d6', floor: '#b9a487', floor2: '#a89377', ceil: '#eceef5', shelf: '#f7f7fb', edge: '#ffffff', back: '#e6e8f0', accent: '#7C3AED', text: '#2a2540', light: .25, floorType: 'wood', wallType: 'panel', rug: '#8b93ad', lamp: '#fff7e0', sky: 'day', base: '#f5f5f8' },
+    wood: { name: 'Klasik Ahşap', wall: '#4a3020', wall2: '#3a2417', floor: '#5b3a22', floor2: '#4a2e1a', ceil: '#2c1b10', shelf: '#8a5a33', edge: '#b07a49', back: '#3b2415', accent: '#e6b36a', text: '#f2e0c4', light: .45, floorType: 'wood', wallType: 'panel', rug: '#6b1f2a', lamp: '#ffd9a0', sky: 'day', base: '#2a1a0e' },
+    neon: { name: 'Fütüristik Oyun Odası', wall: '#0d0a1c', wall2: '#080614', floor: '#0b0818', floor2: '#120d27', ceil: '#05040d', shelf: '#1a1233', edge: '#84CC16', back: '#0a0716', accent: '#a78bfa', text: '#d9f99d', light: .6, floorType: 'tile', wallType: 'plain', rug: null, lamp: '#a78bfa', sky: 'night', base: '#1a1233' },
+    cinema: { name: 'Sinema Arşivi', wall: '#3a0d14', wall2: '#2a080e', floor: '#2a1214', floor2: '#341a1c', ceil: '#140708', shelf: '#2a2a2f', edge: '#d4af37', back: '#1a0a0d', accent: '#d4af37', text: '#f5e6b8', light: .5, floorType: 'carpet', wallType: 'stripe', rug: '#7a1220', lamp: '#f5d27a', sky: 'none', base: '#1a0709' },
+    vinyl: { name: 'Plak Odası', wall: '#5a3b24', wall2: '#46301f', floor: '#6b4a2c', floor2: '#7a5733', ceil: '#3a2616', shelf: '#c68a45', edge: '#f0b35c', back: '#3a2616', accent: '#f97316', text: '#ffe7c2', light: .5, floorType: 'wood', wallType: 'panel', rug: '#c2410c', lamp: '#ffcf8a', sky: 'day', base: '#2d1c0e' },
+    library: { name: 'Eski Kütüphane', wall: '#1f3a2e', wall2: '#16291f', floor: '#4a2f1a', floor2: '#3c2514', ceil: '#101a14', shelf: '#5a3a1e', edge: '#c9a227', back: '#1a2f25', accent: '#e2c46a', text: '#f3e8c8', light: .5, floorType: 'wood', wallType: 'panel', rug: '#7f1d1d', lamp: '#ffd58a', sky: 'night', base: '#2a1a0c' },
+    scandi: { name: 'İskandinav Salon', wall: '#f1efe9', wall2: '#e2dfd5', floor: '#d7b98a', floor2: '#c9a977', ceil: '#faf9f5', shelf: '#f5efe3', edge: '#b08968', back: '#ece8dd', accent: '#b08968', text: '#3a3226', light: .2, floorType: 'wood', wallType: 'plain', rug: '#cbd5e1', lamp: '#fff4d6', sky: 'day', base: '#ffffff' },
+    cyber: { name: 'Cyberpunk Sokağı', wall: '#12081f', wall2: '#0a0414', floor: '#0b0716', floor2: '#150a26', ceil: '#05020b', shelf: '#1b0f33', edge: '#ff2bd6', back: '#0b0516', accent: '#22d3ee', text: '#fbcfe8', light: .65, floorType: 'tile', wallType: 'stripe', rug: null, lamp: '#22d3ee', sky: 'night', base: '#1b0f33' },
+    loft: { name: 'Endüstriyel Loft', wall: '#7a3f33', wall2: '#63332a', floor: '#6b6f76', floor2: '#5d6168', ceil: '#2b2f36', shelf: '#1f2328', edge: '#9aa4af', back: '#4f2a23', accent: '#f59e0b', text: '#e5e7eb', light: .4, floorType: 'concrete', wallType: 'brick', rug: '#374151', lamp: '#ffe2a8', sky: 'day', base: '#1f2328' },
+    forest: { name: 'Orman Kulübesi', wall: '#5b4026', wall2: '#4a3320', floor: '#4b3621', floor2: '#3f2d1b', ceil: '#2a1d10', shelf: '#6b4a2a', edge: '#84cc16', back: '#47321d', accent: '#a3e635', text: '#ecfccb', light: .45, floorType: 'wood', wallType: 'panel', rug: '#14532d', lamp: '#fde68a', sky: 'day', base: '#2a1d10' },
+    space: { name: 'Uzay İstasyonu', wall: '#0f172a', wall2: '#0b1220', floor: '#1e293b', floor2: '#172033', ceil: '#070b14', shelf: '#1e293b', edge: '#38bdf8', back: '#0b1322', accent: '#7dd3fc', text: '#e0f2fe', light: .55, floorType: 'tile', wallType: 'panel', rug: null, lamp: '#e0f2fe', sky: 'night', base: '#1e293b' }
   };
-  const ROOM_W = 900, ROOM_H = 440, TIERS = 3, COLS = 6, BAY_W = 470, DEPTH = 70, TIER_H = 128;
+  const FRONT = 130, ROOM_W = 900, ROOM_H = 440, TIERS = 3, COLS = 6, BAY_W = 470, DEPTH = 70, TIER_H = 128;
   const root = { el: null };
   const st = { tpl: 'neon', x: 0, z: -80, yaw: 0, pitch: 0, keys: {}, items: {}, zones: [], bays: new Map(), L: 0, raf: 0, last: 0, light: false, colId: null, mode3d: true };
   const q = (s, r) => (r || document).querySelector(s);
@@ -33,8 +41,9 @@
 .tf3d-world{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d;will-change:transform}
 .tf3d-plane{position:absolute;left:0;top:0;transform-origin:0 0;backface-visibility:visible}
 .tf3d-grp{position:absolute;left:0;top:0;transform-style:preserve-3d;transform-origin:0 0}
-.tf3d-item{position:absolute;cursor:pointer;background-size:cover;background-position:center;border-radius:2px;box-shadow:0 8px 14px rgba(0,0,0,.45);transition:transform .15s,filter .15s;outline:0}
-.tf3d-item:hover{filter:brightness(1.25);transform:translateZ(18px)}
+.tf3d-item{position:absolute;cursor:pointer;background-size:cover,cover;background-position:center;border-radius:2px;box-shadow:0 3px 5px rgba(0,0,0,.5);transition:transform .15s;outline:0;backface-visibility:hidden}
+.tf3d-item:hover{transform:translateZ(18px);outline:2px solid #a3e635}
+.tf3d-light .tf3d-item{box-shadow:none}
 .tf3d-plank{position:absolute;transform-origin:0 0}
 .tf3d-sign{position:absolute;transform-origin:50% 50%;text-align:center;font-weight:900;letter-spacing:.3em;text-transform:uppercase;font-size:44px;white-space:nowrap;text-shadow:0 0 22px currentColor}
 .tf3d-hud{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:10px 12px;background:linear-gradient(#05040dee,#05040d00);z-index:5;flex-wrap:wrap}
@@ -110,23 +119,62 @@
   /* ---------------- sahne ---------------- */
   const T = () => TEMPLATES[st.tpl] || TEMPLATES.neon;
   function plane(w, h, tr, bg, extra) { const d = document.createElement('div'); d.className = 'tf3d-plane'; d.style.cssText = `width:${w}px;height:${h}px;transform:${tr};background:${bg};${extra || ''}`; return d; }
+  function wallBg(t) {
+    const base = `linear-gradient(${t.wall},${t.wall2})`;
+    if (t.wallType === 'panel') return `linear-gradient(to bottom,transparent 0 60%,rgba(0,0,0,.3) 60% 61%,rgba(255,255,255,.06) 61% 62%,rgba(0,0,0,.16) 62%),repeating-linear-gradient(90deg,transparent 0 118px,rgba(0,0,0,.22) 118px 121px,transparent 121px 240px),${base}`;
+    if (t.wallType === 'brick') return `repeating-linear-gradient(0deg,rgba(0,0,0,.3) 0 3px,transparent 3px 22px),repeating-linear-gradient(90deg,rgba(0,0,0,.22) 0 3px,transparent 3px 56px),${base}`;
+    if (t.wallType === 'stripe') return `repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 40px,rgba(0,0,0,.14) 40px 80px),${base}`;
+    return base;
+  }
+  function floorBg(t) {
+    if (t.floorType === 'tile') return `linear-gradient(rgba(255,255,255,.08) 0 2px,transparent 2px) 0 0/150px 150px,linear-gradient(90deg,rgba(255,255,255,.08) 0 2px,transparent 2px) 0 0/150px 150px,linear-gradient(${t.floor},${t.floor2})`;
+    if (t.floorType === 'concrete') return `repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 300px),repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 2px,transparent 2px 300px),radial-gradient(circle at 30% 40%,${t.floor2},${t.floor})`;
+    if (t.floorType === 'carpet') return `repeating-linear-gradient(45deg,rgba(255,255,255,.035) 0 3px,transparent 3px 7px),${t.floor}`;
+    return `repeating-linear-gradient(90deg,rgba(0,0,0,.28) 0 2px,transparent 2px 90px),repeating-linear-gradient(0deg,${t.floor} 0 120px,${t.floor2} 120px 240px)`;
+  }
+  function skyBg(t) {
+    if (t.sky === 'night') return 'radial-gradient(circle at 20% 30%,#fff 0 1px,transparent 2px),radial-gradient(circle at 70% 20%,#fff 0 1px,transparent 2px),radial-gradient(circle at 55% 70%,#cfe 0 1px,transparent 2px),radial-gradient(circle at 85% 60%,#fff 0 1px,transparent 2px),linear-gradient(#0b1030,#1b2a5a)';
+    return 'linear-gradient(#7cc4ff,#e8f6ff 70%,#bfe3a8 70%)';
+  }
   function buildRoom(world) {
     const t = T(), L = st.L, W = ROOM_W, H = ROOM_H;
     world.innerHTML = '';
-    const stripe = (a, b) => `repeating-linear-gradient(90deg,${a} 0 ${BAY_W}px,${b} ${BAY_W}px ${BAY_W + 3}px)`;
-    world.appendChild(plane(L, H, `translate3d(${-W / 2}px,${-H / 2}px,0) rotateY(90deg)`, `linear-gradient(${t.wall},${t.wall2})`));
-    world.appendChild(plane(L, H, `translate3d(${W / 2}px,${-H / 2}px,${-L}px) rotateY(-90deg)`, `linear-gradient(${t.wall},${t.wall2})`));
-    world.appendChild(plane(W, L, `translate3d(${-W / 2}px,${H / 2}px,0) rotateX(-90deg)`, `repeating-linear-gradient(0deg,${t.floor} 0 120px,${t.floor2} 120px 240px)`));
+    const wb = wallBg(t);
+    // duvarlar, zemin, tavan
+    world.appendChild(plane(L, H, `translate3d(${-W / 2}px,${-H / 2}px,0) rotateY(90deg)`, wb));
+    world.appendChild(plane(L, H, `translate3d(${W / 2}px,${-H / 2}px,${-L}px) rotateY(-90deg)`, wb));
+    world.appendChild(plane(W, L, `translate3d(${-W / 2}px,${H / 2}px,0) rotateX(-90deg)`, floorBg(t)));
     world.appendChild(plane(W, L, `translate3d(${-W / 2}px,${-H / 2}px,0) rotateX(-90deg)`, t.ceil));
-    world.appendChild(plane(W, H, `translate3d(${-W / 2}px,${-H / 2}px,${-L}px)`, `linear-gradient(${t.wall2},${t.wall})`));
-    // zemin ışık şeritleri
-    if (st.tpl === 'neon' || st.tpl === 'cinema') {
-      [-(W / 2 - 4), (W / 2 - 4)].forEach((x) => world.appendChild(plane(6, L, `translate3d(${x}px,${H / 2 - 1}px,0) rotateX(-90deg)`, t.edge, `box-shadow:0 0 24px ${t.edge}`)));
+    world.appendChild(plane(W, H, `translate3d(${-W / 2}px,${-H / 2}px,${-L}px)`, wb));
+    world.appendChild(plane(W, H, `translate3d(${-W / 2}px,${-H / 2}px,2px)`, wb)); // giriş duvarı (arkada boşluk görünmesin)
+    // süpürgelik + tavan silmesi
+    const bs = t.base || t.shelf;
+    [[-W / 2, 0, 90], [W / 2, -L, -90]].forEach(([x, z, ry]) => {
+      world.appendChild(plane(L, 16, `translate3d(${x}px,${H / 2 - 16}px,${z}px) rotateY(${ry}deg)`, bs, 'border-top:2px solid rgba(255,255,255,.18)'));
+      world.appendChild(plane(L, 12, `translate3d(${x}px,${-H / 2}px,${z}px) rotateY(${ry}deg)`, bs, 'border-bottom:2px solid rgba(0,0,0,.25)'));
+    });
+    world.appendChild(plane(W, 16, `translate3d(${-W / 2}px,${H / 2 - 16}px,${-L + 2}px)`, bs));
+    // halı (orta yol)
+    if (t.rug) world.appendChild(plane(W * 0.44, L - 260, `translate3d(${-W * 0.22}px,${H / 2 - 2}px,-130px) rotateX(-90deg)`, t.rug, 'box-shadow:inset 0 0 0 5px rgba(255,255,255,.14),inset 0 0 0 14px rgba(0,0,0,.2),inset 0 0 0 17px rgba(255,255,255,.1)'));
+    // tavan lambaları + zemindeki ışık havuzları
+    for (let zc = 220; zc < L - 80; zc += 430) {
+      world.appendChild(plane(90, 90, `translate3d(-45px,${-H / 2 + 2}px,${-zc + 45}px) rotateX(-90deg)`, t.lamp || '#fff', `border-radius:12px;box-shadow:0 0 38px 14px ${(t.lamp || '#fff')}99`));
+      world.appendChild(plane(380, 380, `translate3d(-190px,${H / 2 - 3}px,${-zc + 190}px) rotateX(-90deg)`, `radial-gradient(circle,${(t.lamp || '#fff')}38,transparent 68%)`));
+    }
+    // uç duvar: pencere (veya sinema perdesi) + giriş kapısı
+    const ex = (w, h, x, y, z, bg, extra) => world.appendChild(plane(w, h, `translate3d(${x}px,${y}px,${z}px)`, bg, extra));
+    if (t.sky && t.sky !== 'none') {
+      ex(260, 200, -130, -H / 2 + 90, -L + 2, skyBg(t), `border:8px solid ${t.edge};box-shadow:0 0 60px ${t.accent}55`);
+      ex(8, 200, -4, -H / 2 + 90, -L + 3, t.edge); ex(260, 8, -130, -H / 2 + 186, -L + 3, t.edge);
+    } else ex(300, 180, -150, -H / 2 + 100, -L + 2, `linear-gradient(135deg,#0a0a0a,#1c1c22)`, `border:6px solid ${t.edge};box-shadow:0 0 70px ${t.accent}66`);
+    ex(120, 230, -60, H / 2 - 230, 1, `linear-gradient(90deg,${t.shelf},${t.edge})`, `border:6px solid ${t.base || t.edge};border-radius:6px 6px 0 0`);
+    if (['neon', 'cinema', 'cyber', 'space'].includes(st.tpl)) {
+      [-(W / 2 - 4), (W / 2 - 4)].forEach((x) => world.appendChild(plane(6, L, `translate3d(${x}px,${H / 2 - 3}px,0) rotateX(-90deg)`, t.edge, `box-shadow:0 0 24px ${t.edge}`)));
     }
     st.zones.forEach((zn) => {
-      const s = document.createElement('div'); s.className = 'tf3d-sign';
-      s.textContent = LBL[zn.type]; s.style.cssText += `color:${t.accent};transform:translate3d(-180px,${-H / 2 + 28}px,${-(zn.z0 + 80)}px);width:360px`;
-      world.appendChild(s);
+      const sg = document.createElement('div'); sg.className = 'tf3d-sign';
+      sg.textContent = LBL[zn.type]; sg.style.cssText += `color:${t.accent};transform:translate3d(-180px,${-H / 2 + 28}px,${-(zn.z0 + 80)}px);width:360px`;
+      world.appendChild(sg);
     });
     st.bayLayer = document.createElement('div'); st.bayLayer.className = 'tf3d-grp'; world.appendChild(st.bayLayer);
   }
@@ -176,7 +224,7 @@
   /* ---------------- kamera ---------------- */
   function applyCam() {
     const w = q('.tf3d-world', root.el); if (!w) return;
-    w.style.transform = `rotateX(${st.pitch}deg) rotateY(${st.yaw}deg) translate3d(${-st.x}px,0,${-st.z}px)`;
+    w.style.transform = `translateZ(760px) rotateX(${st.pitch}deg) rotateY(${st.yaw}deg) translate3d(${-st.x}px,0,${-st.z}px)`;
   }
   let lastRefresh = 0;
   function loop(ts) {
@@ -192,9 +240,9 @@
       const a = st.yaw * Math.PI / 180, fx = Math.sin(a), fz = -Math.cos(a);
       st.x += (fx * f + Math.cos(a) * s) * sp * dt; st.z += (fz * f + Math.sin(a) * s) * sp * dt;
     }
-    st.x = Math.max(-ROOM_W / 2 + 130, Math.min(ROOM_W / 2 - 130, st.x)); st.z = Math.max(-st.L + 160, Math.min(40, st.z));
-    applyCam();
-    if (ts - lastRefresh > 160) { lastRefresh = ts; refreshBays(); }
+    st.x = Math.max(-ROOM_W / 2 + FRONT, Math.min(ROOM_W / 2 - FRONT, st.x)); st.z = Math.max(-st.L + 160, Math.min(-FRONT, st.z));
+    const ck = st.x.toFixed(1) + '|' + st.z.toFixed(1) + '|' + st.yaw.toFixed(2) + '|' + st.pitch.toFixed(2);
+    if (ck !== st.camKey) { st.camKey = ck; applyCam(); if (ts - lastRefresh > 160) { lastRefresh = ts; refreshBays(); } }
   }
   function bindInput() {
     const view = q('.tf3d-view', root.el);
@@ -204,7 +252,7 @@
     root.cleanup = [() => window.removeEventListener('keydown', kd), () => window.removeEventListener('keyup', ku)];
     let drag = null;
     view.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, yaw: st.yaw, pitch: st.pitch, moved: false }; st.dragged = false; });
-    window.addEventListener('pointermove', onMove); function onMove(e) { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 6) { drag.moved = true; st.dragged = true; } if (drag.moved) { st.yaw = drag.yaw + dx * 0.18; st.pitch = Math.max(-18, Math.min(18, drag.pitch - dy * 0.1)); } }
+    window.addEventListener('pointermove', onMove); function onMove(e) { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 6) { drag.moved = true; st.dragged = true; } if (drag.moved) { st.yaw = drag.yaw + dx * 0.18; st.pitch = Math.max(-16, Math.min(16, drag.pitch - dy * 0.1)); } }
     window.addEventListener('pointerup', onUp); function onUp() { drag = null; setTimeout(() => { st.dragged = false; }, 30); }
     root.cleanup.push(() => window.removeEventListener('pointermove', onMove), () => window.removeEventListener('pointerup', onUp));
     view.addEventListener('wheel', (e) => { e.preventDefault(); const a = st.yaw * Math.PI / 180; const d = -e.deltaY * 0.6; st.x += Math.sin(a) * d; st.z += -Math.cos(a) * d; }, { passive: false });
@@ -248,14 +296,14 @@
     q('#tf3d-mode', el).textContent = st.mode3d ? '▦ 2D Görünüm' : '🧊 3D Görünüm';
     const zbox = q('#tf3d-zones', el);
     zbox.innerHTML = st.zones.map((z) => `<button type="button" data-z="${z.type}">${LBL[z.type]} ${st.items[z.type].length}</button>`).join('');
-    zbox.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { if (!st.mode3d) { const h = q('#tf3d-g-' + b.dataset.z, el); if (h) h.scrollIntoView({ behavior: 'smooth' }); return; } const z = st.zones.find((x) => x.type === b.dataset.z); st.yaw = 0; st.goto = { x: 0, z: -(z.z0 + 40) }; }));
+    zbox.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { if (!st.mode3d) { const h = q('#tf3d-g-' + b.dataset.z, el); if (h) h.scrollIntoView({ behavior: 'smooth' }); return; } const z = st.zones.find((x) => x.type === b.dataset.z); st.yaw = 0; st.goto = { x: 0, z: -Math.max(z.z0 - 60, FRONT) }; }));
     q('.tf3d-view', el).style.display = st.mode3d ? '' : 'none'; q('.tf3d-vig', el).style.display = st.mode3d ? '' : 'none';
     q('.tf3d-pad', el).style.display = st.mode3d ? '' : 'none'; q('.tf3d-help', el).style.display = st.mode3d ? '' : 'none';
     const old = q('.tf3d-grid2d', el); if (old) old.remove();
     if (!total) { const e = document.createElement('div'); e.className = 'tf3d-grid2d'; e.innerHTML = '<p style="padding:30px;color:#c4b5fd">Bu koleksiyonda henüz içerik yok. Raflara içerik ekledikçe sanal kütüphane otomatik dolar.</p>'; el.appendChild(e); return; }
     if (st.mode3d) {
       st.bays.forEach((b) => b.remove()); st.bays.clear();
-      buildRoom(q('.tf3d-world', el)); st.x = 0; st.z = -60; st.yaw = 0; st.pitch = 0; refreshBays(); applyCam();
+      buildRoom(q('.tf3d-world', el)); st.x = 0; st.z = -FRONT - 20; st.yaw = 0; st.pitch = 0; st.camKey = ''; refreshBays(); applyCam();
     } else {
       const g = document.createElement('div'); g.className = 'tf3d-grid2d';
       st.zones.forEach((z) => { const list = st.items[z.type]; g.insertAdjacentHTML('beforeend', `<h3 id="tf3d-g-${z.type}">${LBL[z.type]} (${list.length})</h3><div class="tf3d-g" data-t="${z.type}"></div>`); const grid = q(`[data-t="${z.type}"]`, g);
@@ -284,7 +332,9 @@
     if (!it.desc && window.TastifyMeta && (e.type === 'movies' || e.type === 'series')) { TastifyMeta.lookup(e.type, it.title, { year: it.year, tmdbId: it.tmdbId }).then((v) => { if (v && v.desc && !it.desc) { it.desc = v.desc; const b = q('.tf3d-backwrap', root.el); if (b) b.innerHTML = backHtml(e, spec); } }); }
     const hh = hue(it.title); const spineBg = `linear-gradient(90deg,hsl(${hh} 45% 22%),hsl(${hh} 45% 12%))`;
     const img = imgOf(it, e.type).replace(/"/g, '%22').replace(/'/g, '%27');
-    const spineTxt = `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><div style="transform:rotate(90deg);white-space:nowrap;font-weight:900;font-size:${Math.min(14, d * 0.45)}px;color:#fff;letter-spacing:.04em;max-width:${h - 20}px;overflow:hidden;text-overflow:ellipsis">${esc(it.title)}${spec.kind === 'season' ? ' • SEZON KUTUSU' : ''}</div></div>`;
+    const spLabel = it.title + (spec.kind === 'season' ? ' • SEZON KUTUSU' : '');
+    const spW = h - 24; const spFs = Math.max(9, Math.min(d * 0.5, 15, spW / (spLabel.length * 0.58)));
+    const spineTxt = d < 14 ? '' : `<div style="position:absolute;left:50%;top:50%;width:${spW}px;height:${d - 4}px;margin:${-(d - 4) / 2}px 0 0 ${-spW / 2}px;transform:rotate(90deg);display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;font-weight:900;font-size:${spFs}px;line-height:1.05;color:#fff;letter-spacing:.02em;word-break:break-word">${esc(spLabel)}</div>`;
     let faces = '';
     const front = `background-image:url('${img}');background-size:cover`;
     const plastic = spec.kind === 'dvd' || spec.kind === 'game' || spec.kind === 'season';
@@ -301,7 +351,7 @@
       <div class="tf3d-vinfo"><b>${esc(it.title)}</b><small>${esc([it.year, it.subtitle].filter(Boolean).join(' • '))}${(it.genres || []).length ? ' • ' + esc(it.genres.slice(0, 3).join(', ')) : ''}</small></div>
       <div class="tf3d-vnote" role="status" aria-live="polite"></div>
       <div class="tf3d-vbar"><button data-v="front" class="tf3d-seg">Ön</button><button data-v="back">Arka</button><button data-v="auto">⟳ Otomatik</button><button data-v="in">＋</button><button data-v="out">－</button>
-        ${st.remote ? '' : '<button data-v="img" title="Arka kapak görselini kendin yükle">Arka kapak yükle</button>'}<span class="tf3d-sp"></span><button data-v="spine" class="tf3d-seg tf3d-off" aria-disabled="true" title="Bu özellik şu an için aktif değil">🔒 Yan</button><button data-v="close">✕ Kapat</button></div><input type="file" accept="image/*" style="display:none"/>`;
+        ${st.remote ? '' : '<button data-v="img" title="Arka kapak görselini kendin yükle">Arka kapak yükle</button>'}<span class="tf3d-sp"></span><button data-v="page" class="tf3d-seg" title="İçeriğin sayfasını aç">${PAGE_LBL[e.type] || 'Sayfasına git'}</button><button data-v="spine" class="tf3d-seg tf3d-off" aria-disabled="true" title="Bu özellik şu an için aktif değil">🔒 Yan</button><button data-v="close">✕ Kapat</button></div><input type="file" accept="image/*" style="display:none"/>`;
     root.el.appendChild(v);
     const box = q('.tf3d-box', v), stage = q('.tf3d-stage', v);
     const vs = { rx: -12, ry: -28, z: 1, vx: 0, vy: 0, auto: false, drag: null, tx: null };
@@ -321,6 +371,7 @@
     const file = q('input[type=file]', v);
     v.querySelector('.tf3d-vbar').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; const a = b.dataset.v;
       if (a === 'front') go(0, 0); if (a === 'back') go(180, 0); if (a === 'spine') { const n = q('.tf3d-vnote', v); n.textContent = 'Yan görünüm şu an için aktif değil.'; n.classList.add('on'); clearTimeout(v._nt); v._nt = setTimeout(() => n.classList.remove('on'), 2600); } if (a === 'auto') { vs.auto = !vs.auto; vs.tx = null; }
+      if (a === 'page') { const cat = e.catId || e.type; closeBox(); close(); if (window.openContentPage) setTimeout(() => window.openContentPage(cat, it), 30); }
       if (a === 'in') vs.z = Math.min(2.6, vs.z * 1.2); if (a === 'out') vs.z = Math.max(0.5, vs.z / 1.2); if (a === 'close') closeBox(); if (a === 'img') file.click(); });
     file.addEventListener('change', () => { const f = file.files[0]; if (!f) return; readImageFileAsDataUrl(f, async (url) => { it.backImage = url; const bw = q('.tf3d-backwrap', v); bw.style.backgroundImage = `url('${url}')`; bw.innerHTML = ''; await savePersistentState(appState, true); showToast('Arka kapak görselin kaydedildi.'); }); });
     v._stop = () => cancelAnimationFrame(vs.raf); v._vs = vs;
