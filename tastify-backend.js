@@ -54,8 +54,10 @@
   }
   const sess = readSession();
   window.TASTIFY_SESSION = sess;
-  // spidey = mevcut kullanıcı: eski anahtarlar korunur (veri kaybı yok). Diğerleri ayrı alan.
-  window.TASTIFY_SCOPE = sess && sess.handle !== 'spidey' ? '__' + sess.handle : '';
+  // Oturum yoksa uygulama "misafir" olarak açılır: gezinti serbest, kayıt/yazma işlemleri hesap ister (tastify-auth.js).
+  window.TASTIFY_GUEST = !sess;
+  // spidey = mevcut kullanıcı: eski anahtarlar korunur (veri kaybı yok). Diğerleri ayrı alan; misafir de ayrı (kimsenin verisine karışmaz).
+  window.TASTIFY_SCOPE = sess ? (sess.handle !== 'spidey' ? '__' + sess.handle : '') : '__guest';
 
   /* ---- Yerel demo (IndexedDB) ---- */
   const idb = { db: null };
@@ -76,10 +78,22 @@
     mode: 'local',
     async login(handle, password) {
       handle = String(handle || '').trim().replace(/^@/, '').toLowerCase();
-      const acc = DEMO.find((a) => a.handle === handle);
       const h = await sha256('tastify-demo-v1:' + handle + ':' + password);
-      if (!acc || DEMO_HASH[handle] !== h) throw new Error('Kullanıcı adı veya şifre hatalı.');
-      return { handle: acc.handle, name: acc.name, crew: acc.crew, mode: 'local' };
+      const acc = DEMO.find((a) => a.handle === handle);
+      if (acc) {
+        if (DEMO_HASH[handle] !== h) throw new Error('Kullanıcı adı veya şifre hatalı.');
+        return { handle: acc.handle, name: acc.name, crew: acc.crew, mode: 'local' };
+      }
+      const mine = ((await lget('kv', 'accounts')) || []).find((a) => a.handle === handle);   // bu tarayıcıda açılan hesaplar
+      if (!mine || mine.hash !== h) throw new Error('Kullanıcı adı veya şifre hatalı.');
+      return { handle, name: mine.name || handle, crew: false, mode: 'local' };
+    },
+    async signUp(handle, name, password) {   // yerel demo: hesap yalnızca bu tarayıcıda (tuzlu SHA-256 özeti) tutulur
+      const all = (await lget('kv', 'accounts')) || [];
+      if (DEMO.some((a) => a.handle === handle) || all.some((a) => a.handle === handle)) throw new Error('Bu kullanıcı adı alınmış.');
+      all.push({ handle, name: name || handle, hash: await sha256('tastify-demo-v1:' + handle + ':' + password), at: Date.now() });
+      await lput('kv', 'accounts', all);
+      const s = await this.login(handle, password); s.name = name || handle; return s;
     },
     async listUsers() {
       const out = [];
@@ -87,7 +101,20 @@
         const p = await lget('kv', 'profile:' + a.handle);
         out.push({ handle: a.handle, name: (p && p.name) || a.name, avatar: (p && p.avatar) || '', bio: (p && p.bio) || a.bio, crew: a.crew });
       }
+      for (const a of ((await lget('kv', 'accounts')) || [])) {
+        const p = await lget('kv', 'profile:' + a.handle);
+        out.push({ handle: a.handle, name: (p && p.name) || a.name || a.handle, avatar: (p && p.avatar) || '', bio: (p && p.bio) || '', crew: false });
+      }
       return out;
+    },
+    /* Engelle / Raporla (yerel demo: bu tarayıcıda) */
+    async listBlocks(s) { return ((await lget('kv', 'blocks')) || []).filter((b) => b.blocker === s.handle).map((b) => ({ handle: b.blocked, at: b.at })); },
+    async blockUser(s, other) { const all = (await lget('kv', 'blocks')) || []; if (!all.some((b) => b.blocker === s.handle && b.blocked === other)) { all.push({ blocker: s.handle, blocked: other, at: Date.now() }); await lput('kv', 'blocks', all); } },
+    async unblockUser(s, other) { const all = (await lget('kv', 'blocks')) || []; await lput('kv', 'blocks', all.filter((b) => !(b.blocker === s.handle && b.blocked === other))); },
+    async reportUser(s, other, reason, details) {
+      const all = (await lget('kv', 'reports')) || [];
+      if (all.some((r) => r.reporter === s.handle && r.reported === other && r.reason === reason)) throw new Error('Sunucu hatası 409');
+      all.push({ reporter: s.handle, reported: other, reason, details: String(details || '').slice(0, 1000), at: Date.now() }); await lput('kv', 'reports', all);
     },
     async saveProfile(s, p) { await lput('kv', 'profile:' + s.handle, p); },
     async pushActivity(s, act) { const id = Date.now() + '-' + Math.random().toString(36).slice(2, 7); await lput('activities', id, Object.assign({ id, handle: s.handle, at: Date.now() }, act)); },
@@ -150,6 +177,28 @@
         const p = (prof && prof[0]) || {};
         return { handle, name: p.name || handle, crew: !!p.crew, token: j.access_token, refresh: j.refresh_token, uid: j.user && j.user.id, exp: Date.now() + (j.expires_in || 3600) * 1000, mode: 'cloud' };
       },
+      /* Hesap oluştur (Supabase Auth /signup). Sunucuda "Confirm email" KAPALI olmalı: kullanıcı adı sahte bir e-postaya (handle@tastify.app) bağlıdır. */
+      async signUp(handle, name, password) {
+        const r = await fetch(url + '/auth/v1/signup', { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: handle + '@tastify.app', password, data: { name: name || handle } }) });
+        let j = {}; try { j = await r.json(); } catch (e) {}
+        if (!r.ok) {
+          const code = String(j.error_code || j.code || ''), msg = String(j.msg || j.message || j.error_description || '').toLowerCase();
+          if (code === 'user_already_exists' || msg.includes('already registered') || msg.includes('already exists')) throw new Error('Bu kullanıcı adı alınmış.');
+          if (code === 'weak_password' || msg.includes('password')) throw new Error('Şifre kabul edilmedi: en az 6 karakter olmalı.');
+          if (r.status === 429 || code.includes('rate_limit')) throw new Error('Çok fazla deneme yapıldı. Birkaç dakika sonra tekrar dene.');
+          if (code === 'signup_disabled' || msg.includes('signups not allowed') || msg.includes('signup is disabled')) throw new Error('Yeni hesap açma şu an kapalı.');
+          throw new Error('Kayıt başarısız (' + r.status + ')' + (msg ? ': ' + msg : ''));
+        }
+        if (!j.access_token && !(j.session && j.session.access_token)) throw new Error('Hesap oluşturuldu ama sunucu e-posta doğrulaması istiyor (Supabase › Authentication › Email › "Confirm email" kapalı olmalı).');
+        const s = await this.login(handle, password);
+        if (name && name !== handle) { try { await rest('profiles?handle=eq.' + encodeURIComponent(handle), { method: 'PATCH', keepAuth: true, headers: hdr({ Authorization: 'Bearer ' + s.token, Prefer: 'return=minimal' }), body: JSON.stringify({ name }) }); s.name = name; } catch (e) {} }
+        return s;
+      },
+      /* Engelle / Raporla — tablolar: blocks(blocker, blocked), reports(reporter, reported, reason, details). RLS: yalnızca kendi satırların. */
+      async listBlocks(s) { const rows = (await rest('blocks?select=blocked,created_at&blocker=eq.' + encodeURIComponent(s.handle), { headers: hdr() })) || []; return rows.map((r) => ({ handle: r.blocked, at: Date.parse(r.created_at) })); },
+      async blockUser(s, other) { await rest('blocks?on_conflict=blocker,blocked', { method: 'POST', headers: hdr({ Prefer: 'resolution=ignore-duplicates,return=minimal' }), body: JSON.stringify({ blocker: s.handle, blocked: other }) }); },
+      async unblockUser(s, other) { await rest('blocks?blocker=eq.' + encodeURIComponent(s.handle) + '&blocked=eq.' + encodeURIComponent(other), { method: 'DELETE', headers: hdr({ Prefer: 'return=minimal' }) }); },
+      async reportUser(s, other, reason, details) { await rest('reports', { method: 'POST', headers: hdr({ Prefer: 'return=minimal' }), body: JSON.stringify({ reporter: s.handle, reported: other, reason, details: String(details || '').slice(0, 1000) }) }); },
       /* Hesabın tüm kütüphane/profil durumu (cihazlar arası senkron) — tablo: user_states, RLS: yalnızca sahibi */
       async loadState(s) { const rows = (await rest('user_states?select=data,updated_at&user_id=eq.' + encodeURIComponent(s.uid), { headers: hdr() })) || []; return rows[0] ? { data: rows[0].data, at: Date.parse(rows[0].updated_at) } : null; },
       async stateAt(s) { const rows = (await rest('user_states?select=updated_at&user_id=eq.' + encodeURIComponent(s.uid), { headers: hdr() })) || []; return rows[0] ? Date.parse(rows[0].updated_at) : 0; },   // yalnızca sürüm zamanı (büyük veriyi indirmeden)
@@ -194,13 +243,59 @@
   }
 
   const impl = CFG.supabaseUrl && CFG.supabaseAnonKey ? sb() : Local;
-  window.TastifyBackend = Object.assign({ DEMO, SESSION_KEY }, impl, {
+  const clean = (h) => String(h || '').trim().replace(/^@/, '').toLowerCase();
+  const RESERVED = ['admin', 'administrator', 'root', 'support', 'system', 'tastify', 'moderator', 'mod', 'staff', 'official', 'null', 'undefined', 'guest'];
+  /* Engellediklerim: tüm liste çağrıları (kullanıcılar, kütüphaneler, etkinlikler, arkadaşlıklar) engellenenleri çıkarır.
+     "blocks" tablosu henüz kurulmadıysa (schema.sql çalıştırılmadıysa) uygulama bozulmaz: boş liste kullanılır. */
+  let BL = null, blTry = 0, BLp = null;
+  async function blockedSet() {
+    const s = readSession(); if (!s || !impl.listBlocks) return new Set();
+    if (BL) return BL;
+    if (BLp) return BLp;   // aynı anda gelen çağrılar tek isteği paylaşır
+    if (Date.now() - blTry < 60000) return new Set();
+    blTry = Date.now();
+    BLp = (async () => { try { BL = new Set((await impl.listBlocks(s)).map((b) => b.handle)); return BL; } catch (e) { return new Set(); } finally { BLp = null; } })();
+    return BLp;
+  }
+  const needAccount = () => { try { window.dispatchEvent(new CustomEvent('tastify:need-account')); } catch (e) {} throw new Error('Bu işlem için hesap gerekli.'); };
+  const lists = {};
+  ['listUsers', 'listLibraries', 'listActivities'].forEach((n) => { if (impl[n]) lists[n] = async function () { if (!readSession()) return []; const r = await impl[n].apply(impl, arguments), bl = await blockedSet(); return bl.size ? r.filter((x) => !bl.has(x.handle)) : r; }; });
+  if (impl.listFriendships) lists.listFriendships = async function (s) { if (!s || !readSession()) return []; const r = await impl.listFriendships(s), bl = await blockedSet(); return bl.size ? r.filter((f) => !bl.has(f.a === s.handle ? f.b : f.a)) : r; };
+  const writes = {};
+  ['saveState', 'saveProfile', 'pushActivity', 'publishLibrary', 'requestFriend', 'respondFriend', 'removeFriend'].forEach((n) => { if (impl[n]) writes[n] = function () { if (!readSession()) return needAccount(); return impl[n].apply(this, arguments); }; });
+  window.TastifyBackend = Object.assign({ DEMO, SESSION_KEY, RESERVED }, impl, lists, writes, {
     session: readSession,
     async signIn(handle, password) {
       const s = await impl.login(handle, password);
-      localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+      localStorage.setItem(SESSION_KEY, JSON.stringify(s)); BL = null; BLp = null;
       return s;
     },
-    signOut() { localStorage.removeItem(SESSION_KEY); }
+    /* Hesap oluştur: kullanıcı adı/ad/şifre doğrulanır, hesap açılır ve oturum başlatılır. */
+    async register(handle, name, password) {
+      handle = clean(handle); name = String(name || '').trim().slice(0, 40);
+      if (!/^[a-z0-9_]{2,30}$/.test(handle)) throw new Error('Kullanıcı adı 2–30 karakter olmalı; yalnızca küçük harf, rakam ve alt çizgi (_).');
+      if (RESERVED.includes(handle)) throw new Error('Bu kullanıcı adı kullanılamaz.');
+      if (String(password || '').length < 6) throw new Error('Şifre en az 6 karakter olmalı.');
+      if (String(password).length > 72) throw new Error('Şifre en fazla 72 karakter olabilir.');
+      const s = await impl.signUp(handle, name || handle, password);
+      localStorage.setItem(SESSION_KEY, JSON.stringify(s)); BL = null; BLp = null;
+      return s;
+    },
+    signOut() { localStorage.removeItem(SESSION_KEY); BL = null; },
+    /* Engelle: engeli kaydeder, arkadaşlığı/bekleyen isteği iki yönde siler, kişiyi listelerden çıkarır. */
+    async blockUser(s, other) {
+      other = clean(other); if (!s || !readSession()) return needAccount();
+      if (other === s.handle) throw new Error('Kendini engelleyemezsin.');
+      await impl.blockUser(s, other);
+      try { await impl.removeFriend(s, other); } catch (e) {}
+      const bl = await blockedSet(); bl.add(other); BL = bl;
+    },
+    async unblockUser(s, other) { other = clean(other); if (!s || !readSession()) return needAccount(); await impl.unblockUser(s, other); const bl = await blockedSet(); bl.delete(other); BL = bl; },
+    async listBlocks(s) {
+      const rows = await impl.listBlocks(s || readSession()); BL = new Set(rows.map((r) => r.handle));
+      let users = []; try { users = await impl.listUsers(); } catch (e) {}   // engelleyen, engellediğinin profilini görebilir
+      return rows.map((r) => { const u = users.find((x) => x.handle === r.handle) || {}; return { handle: r.handle, name: u.name || r.handle, avatar: u.avatar || '', at: r.at }; });
+    },
+    async reportUser(s, other, reason, details) { if (!s || !readSession()) return needAccount(); return impl.reportUser(s, clean(other), reason, details); }
   });
 })();

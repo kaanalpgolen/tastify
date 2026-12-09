@@ -9,49 +9,8 @@
   const crewTag = '<span class="ml-1.5 align-middle text-[9px] font-black tracking-widest px-1.5 py-0.5 rounded-md bg-gradient-to-r from-[#7C3AED] to-[#84CC16] text-[#0D0A14]">CREW</span>';
   let userCache = [];
 
-  /* ---------------- Giriş ekranı ---------------- */
-  function showLogin(prefill) {
-    let ov = $('tf-login');
-    if (!ov) {
-      ov = document.createElement('div');
-      ov.id = 'tf-login';
-      ov.className = 'fixed inset-0 z-[300] flex items-center justify-center p-4 bg-[#0D0A14]';
-      ov.innerHTML = `
-        <form id="tf-login-form" class="w-full max-w-sm rounded-3xl bg-[#161122] border border-purple-500/30 p-6 space-y-4 shadow-2xl">
-          <div class="flex items-center gap-3"><img src="tastify_logo.png" width="44" height="44" alt="Tastify" class="w-11 h-11 object-contain"/>
-            <div><div class="text-2xl font-extrabold text-white brand-font">Tastify</div><div class="text-xs text-purple-200/65">Hesabınla giriş yap</div></div></div>
-          <div class="space-y-1"><label class="text-[11px] font-bold uppercase text-purple-300">Kullanıcı adı</label>
-            <input id="tf-login-user" autocomplete="username" placeholder="@spidey" class="w-full rounded-xl bg-[#0D0A14] border border-purple-500/30 px-3 py-2.5 text-sm text-white outline-none focus:border-lime-400"/></div>
-          <div class="space-y-1"><label class="text-[11px] font-bold uppercase text-purple-300">Şifre</label>
-            <input id="tf-login-pass" type="password" autocomplete="current-password" class="w-full rounded-xl bg-[#0D0A14] border border-purple-500/30 px-3 py-2.5 text-sm text-white outline-none focus:border-lime-400"/></div>
-          <p id="tf-login-err" class="hidden text-xs text-red-300"></p>
-          <button id="tf-login-btn" type="submit" class="w-full rounded-xl bg-lime-400 text-[#0D0A14] font-black py-2.5 text-sm hover:bg-lime-300 transition">Giriş Yap</button>
-          <div class="pt-1"><div class="text-[11px] text-purple-300/70 mb-1.5">Demo hesapları (kullanıcı adını doldurur):</div>
-            <div class="flex gap-2 flex-wrap">${B.DEMO.map((a) => `<button type="button" data-fill="${a.handle}" class="text-xs font-bold px-3 py-1.5 rounded-full bg-purple-500/15 border border-purple-500/35 text-purple-100 hover:border-lime-400">@${a.handle}</button>`).join('')}</div></div>
-          <p class="text-[10px] text-purple-300/50">${B.mode === 'cloud' ? 'Bulut modu: kimlik doğrulama sunucuda yapılır.' : 'Yerel demo modu: bu tarayıcıda çalışır. Gerçek çok-cihazlı kullanım için README’deki Bulut moduna bak.'}</p>
-        </form>`;
-      document.body.appendChild(ov);
-      ov.querySelectorAll('[data-fill]').forEach((b) => b.addEventListener('click', () => { $('tf-login-user').value = '@' + b.dataset.fill; $('tf-login-pass').focus(); }));
-      $('tf-login-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const err = $('tf-login-err'); err.classList.add('hidden');
-        $('tf-login-btn').disabled = true; $('tf-login-btn').textContent = 'Giriş yapılıyor…';
-        try {
-          await B.signIn($('tf-login-user').value, $('tf-login-pass').value);
-          location.reload();
-        } catch (ex) {
-          err.textContent = ex.message || 'Giriş başarısız.'; err.classList.remove('hidden');
-          $('tf-login-btn').disabled = false; $('tf-login-btn').textContent = 'Giriş Yap';
-        }
-      });
-    }
-    ov.classList.remove('hidden');
-    prefill = prefill || sessionStorage.getItem('tf_prefill'); sessionStorage.removeItem('tf_prefill');
-    if (prefill) $('tf-login-user').value = '@' + prefill;
-    setTimeout(() => ($('tf-login-user').value ? $('tf-login-pass') : $('tf-login-user')).focus(), 50);
-  }
-
-  if (!S) { document.addEventListener('DOMContentLoaded', () => showLogin()); return; }
+  /* Giriş / Hesap Oluştur paneli: tastify-auth.js. Oturum yoksa bu dosya bir şey yapmaz (misafir modu). */
+  if (!S) return;
 
   /* ---------------- Hesap menüsü ---------------- */
   function buildAccountMenu() {
@@ -63,12 +22,12 @@
         <span id="tf-acc-av" class="w-7 h-7 rounded-full bg-gradient-to-tr from-[#7C3AED] to-[#84CC16] text-[#0D0A14] text-[11px] font-black flex items-center justify-center overflow-hidden">${esc(initials(S.name))}</span>
         <span class="text-xs font-bold text-white hidden sm:inline">@${esc(S.handle)}</span>${S.crew ? crewTag : ''}</button>
       <div id="tf-acc-menu" class="hidden absolute right-0 mt-2 w-60 rounded-2xl bg-[#161122] border border-purple-500/35 shadow-2xl p-2 z-50">
-        <div class="px-3 py-2 text-[11px] text-purple-300/70">Hesap değiştir</div>
+        ${S.crew ? '<div class="px-3 py-2 text-[11px] text-purple-300/70">Hesap değiştir</div>' : ''}
         <div id="tf-acc-list"></div>
         <button id="tf-logout" type="button" class="w-full text-left px-3 py-2 rounded-xl text-sm font-bold text-red-300 hover:bg-red-500/10 mt-1">Çıkış yap</button></div>`;
     header.appendChild(wrap);
     const list = wrap.querySelector('#tf-acc-list');
-    list.innerHTML = B.DEMO.filter((a) => a.handle !== S.handle).map((a) => `<button type="button" data-sw="${a.handle}" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-white hover:bg-purple-500/15"><span class="font-bold">@${a.handle}</span>${crewTag}</button>`).join('');
+    list.innerHTML = !S.crew ? '' : B.DEMO.filter((a) => a.handle !== S.handle).map((a) => `<button type="button" data-sw="${a.handle}" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-white hover:bg-purple-500/15"><span class="font-bold">@${a.handle}</span>${crewTag}</button>`).join('');
     list.querySelectorAll('[data-sw]').forEach((b) => b.addEventListener('click', () => { flushNow(); B.signOut(); sessionStorage.setItem('tf_prefill', b.dataset.sw); location.reload(); }));
     $('tf-logout').addEventListener('click', () => { flushNow(); B.signOut(); location.reload(); });
     $('tf-acc-btn').addEventListener('click', (e) => { e.stopPropagation(); $('tf-acc-menu').classList.toggle('hidden'); });

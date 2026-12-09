@@ -2,14 +2,17 @@
 
 ## Çalıştırma (Live Server)
 1. Bu klasörü VS Code'da aç, `index.html` üzerinde sağ tık → **Open with Live Server**.
-2. Giriş ekranı: `@spidey`, `@efe`, `@toprak` — şifre geliştirme için `admin123` (kodda düz metin yok, yalnızca tuzlu SHA-256 özeti var). CREW etiketi ve PRO (3D kütüphane) bu hesaplarda açıktır.
+2. Uygulama giriş ekranı **göstermez**: misafir olarak gezilir. Hesap gereken bir şey (rafa ekleme, puanlama, arkadaşlar, profil, konum eşleşmesi) olunca giriş / hesap oluştur paneli açılır. Yerel modda `@spidey`, `@efe`, `@toprak` demo hesapları vardır (şifre kodda düz metin değil, tuzlu SHA-256 özeti). Hesap oluştur sekmesi yerel modda tarayıcıya, bulut modunda gerçek Supabase Auth'a hesap açar.
 3. **Yerel mod** (varsayılan): hesaplar/etkinlikler tarayıcının IndexedDB'sinde durur; veri yalnızca **aynı tarayıcıda** paylaşılır.
 
 ## Bulut modu (gerçek ortak backend — Supabase)
-1. supabase.com'da proje aç → SQL Editor'de `supabase/schema.sql` dosyasını çalıştır (tablolar, RLS, demo hesaplar).
-2. `tastify-config.js` içine `supabaseUrl` ve `supabaseAnonKey` yaz. Anahtar yalnızca **anon (public)** anahtar olmalı; service-role anahtarını asla koyma.
-3. Üretimde schema.sql'in "DEMO HESAPLARI" bölümünü sil ve şifreleri Dashboard'dan belirle.
-> Not: Bulut modu sahte (mock) bir Supabase sunucusuna karşı test edildi (giriş, RLS reddi, tarayıcılar arası etkinlik). Gerçek Supabase projesinde henüz denenmedi.
+1. supabase.com'da proje aç → SQL Editor'de `supabase/schema.sql` dosyasını çalıştır (tablolar, RLS, engelle/raporla). Şemayı daha önce çalıştırdıysan yeniden çalıştırmak güvenlidir.
+2. `tastify-config.js` içine `supabaseUrl` ve `supabaseAnonKey` yaz. (Şemayı daha önce çalıştırdıysan yeni `user_states` tablosu için `supabase/schema.sql` dosyasını yeniden çalıştır.) Anahtar yalnızca **anon (public)** anahtar olmalı; service-role anahtarını asla koyma.
+3. **Hesap oluştur** için Supabase › Authentication › Sign In / Providers › Email › **Confirm email** kapalı olmalı (açıksa uygulama bunu açıkça söyler).
+4. Demo hesapların şifresini Dashboard › Authentication › Users'tan sen belirle (SQL'de şifre yok). CREW/PRO için schema.sql sonundaki yorumlu `update` satırını çalıştır.
+5. **Raporları okumak:** Dashboard › Table Editor › `reports`. Kullanıcılar rapor ekleyebilir ama okuyamaz. Engeller `blocks` tablosundadır.
+6. Public repoda `supabase/` klasörünü tutmak zorunda değilsin; şema zaten Supabase'de çalışmış olur.
+> Not: Bulut modu sahte (mock) bir Supabase sunucusuna karşı test edildi (giriş, RLS reddi, tarayıcılar arası etkinlik). Gerçek Supabase projesinde henüz denenmedi (kayıt, engelle/raporla SQL ve RLS politikaları dahil).
 
 ## Anahtarlar
 - TMDB anahtarı `tastify-config.js` içinde (ücretsiz). Oyun türleri/geniş oyun kataloğu için ücretsiz **RAWG** anahtarı al ve `rawgKey` alanına yaz; yoksa CheapShark yedeği kullanılır.
@@ -119,3 +122,22 @@ CREW hesapları veya konsolda `localStorage.tastify_pro='1'` ile açılır (geli
 - **Listeler profil kartındaki sekme satırında**: “☰ Listeler (sayı)” düğmesi (Koleksiyonlar • Listeler • Günlük • Tüm Kütüphane). Ana kütüphane sayfasında Listelerim kartı artık yok; sekme aynı kartı pencerede açar. Test: `tests/t24.js`.
 
 - **Raf açıklaması gerçekten isteğe bağlı**: varsayılan yazılar (“Plak (LP) Albüm”, “DVD / Blu-ray Sırtı” vb.) artık otomatik girilmez; eski sürümlerin kaydettiği varsayılanlar da gizlenir. Boş açıklama başlıkta satır olarak görünmez. Test: `tests/t25.js`.
+
+
+## On ikinci güncelleme — hesaplar cihazlar arası aynı (Bulut senkronu)
+- Önceden Bulut modunda bile kütüphane/profil yalnızca o tarayıcıda duruyordu, buluta sadece özet gidiyordu. Artık `tastify-cloudstate.js` hesabın **tüm durumunu** (raflar, koleksiyonlar, profil, temalar, günlük, listeler) Supabase `user_states` tablosuna yazar (her kayıttan ~2 sn sonra) ve girişte buluttaki daha yeni sürümü indirir.
+- Yerel demo modunda (Supabase bilgisi boş) hiçbir şey değişmez; cihazlar arası paylaşım olmaz.
+- Çakışma: iki cihazda aynı anda düzenleme birleştirilmez. Başka cihaz daha yeni bir şey yazdıysa bu cihaz buluta yazmaz, uyarı çıkar; sayfayı yenileyince bulut sürümü gelir.
+- Gerçek Supabase projesinde henüz denenmedi (mock sunucuyla t26 geçti).
+
+## On üçüncü güncelleme — Profilde GIF banner / arka plan
+- Banner ve arka plan için GIF yüklenebilir. GIF, JPEG'e çevrilmeden olduğu gibi kaydedilir (hareket korunur); kırpma/konumlama GIF'te yoktur.
+- Sınır: GIF en fazla 6 MB. 3 MB sınırı herkese açık profilde de geçerlidir.
+- Bulut senkron sınırı 8 MB'tan 14 MB'a çıkarıldı. Test: tests/t27.js
+
+## On dördüncü güncelleme — Koleksiyona özel profil fotoğrafı, arkadaşta koleksiyon tasarımı
+- Özelleştir → "Yalnızca bu koleksiyon" seçiliyken o koleksiyona özel profil fotoğrafı seçilebilir; koleksiyon değişince fotoğraf da değişir.
+- Arkadaşın profilinde koleksiyona basınca onun banner/arka plan/renk tasarımı, profil fotoğrafı, raf adları ve raf renkleri görünür. Testler: t30, t31.
+- Profil fotoğraflarında GIF kaldırıldı (hız): yüklenen GIF tek kare görsele çevrilir, eski GIF fotoğraflar ilk girişte otomatik çevrilir. Banner/arka plan GIF'leri duruyor.
+- Arkadaş profilinde raflar kendi profildeki raf tasarımıyla (bölüm kartı, kapaklar, raf çizgisi, raf rengi) çizilir; kapağa basınca içerik sayfası açılır.
+- Hız: arkadaş/eşleşme yenilemesi 60 sn, akış 45 sn, bulut yazımı 5 sn aralığa çıkarıldı.

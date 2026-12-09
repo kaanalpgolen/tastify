@@ -68,7 +68,7 @@
     if (best && prof && prof.profile && (prof._savedAt || 0) >= (best._savedAt || 0)) s.profile = normalizeAppState({ profile: prof.profile }).profile;
     if (SC && !best && window.TASTIFY_SESSION) {   // yeni hesap: kendi profiliyle boş kütüphane
       var acc = ((window.TastifyBackend || {}).DEMO || []).find(function (x) { return x.handle === window.TASTIFY_SESSION.handle; });
-      s.profile.name = acc ? acc.name : window.TASTIFY_SESSION.handle;
+      s.profile.name = acc ? acc.name : (window.TASTIFY_SESSION.name || window.TASTIFY_SESSION.handle);
       s.profile.username = '@' + window.TASTIFY_SESSION.handle;
       s.profile.bio = acc ? acc.bio : '';
     }

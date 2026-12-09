@@ -1302,7 +1302,7 @@
   </div>
 
   <script src="tastify-config.js"></script>
-  <script src="tastify-backend.js?v=20261208c"></script>
+  <script src="tastify-backend.js?v=20261209a"></script>
   <script>
     /**
      * TASTIFY TAM KAPSAMLI UYGULAMA MOTORU
@@ -3120,7 +3120,7 @@
       const normalized = normalizeAppState(data);
       if (SCOPE && !data && window.TASTIFY_SESSION) { // yeni hesap: kendi profiliyle boş kütüphane
         const acc = (window.TastifyBackend.DEMO || []).find((a) => a.handle === window.TASTIFY_SESSION.handle);
-        normalized.profile.name = acc ? acc.name : window.TASTIFY_SESSION.handle;
+        normalized.profile.name = acc ? acc.name : (window.TASTIFY_SESSION.name || window.TASTIFY_SESSION.handle);
         normalized.profile.username = '@' + window.TASTIFY_SESSION.handle;
         normalized.profile.bio = acc ? acc.bio : '';
       }
@@ -3754,7 +3754,7 @@
       if (cat.isVinyl) {
         const wrap = document.createElement('div');
         wrap.className = 'media-vinyl-wrap';
-        wrap.innerHTML = `<div class="vinyl-disc"></div><div class="vinyl-sleeve"><img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" class="vinyl-artwork" /></div>`;
+        wrap.innerHTML = `<div class="vinyl-disc"></div><div class="vinyl-sleeve"><img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" class="vinyl-artwork" /></div>`;
         attachItemInteractions(wrap, cat, item);
         return wrap;
       }
@@ -3762,14 +3762,14 @@
       if (shelfViewMode === 'front') {
         const frontBox = document.createElement('div');
         frontBox.className = 'media-front-cover';
-        frontBox.innerHTML = `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" class="front-cover-artwork" />`;
+        frontBox.innerHTML = `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" class="front-cover-artwork" />`;
         attachItemInteractions(frontBox, cat, item);
         return frontBox;
       }
 
       const box = document.createElement('div');
       box.className = cat.shapeClass;
-      box.innerHTML = `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" class="spine-artwork" />${cat.sheenClass ? `<div class="${cat.sheenClass}"></div>` : ''}`;
+      box.innerHTML = `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" class="spine-artwork" />${cat.sheenClass ? `<div class="${cat.sheenClass}"></div>` : ''}`;
       attachItemInteractions(box, cat, item);
       return box;
     }
@@ -4766,7 +4766,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
-      if (!window.TASTIFY_SESSION) return; // giriş yapılmadıysa tastify-social.js giriş ekranını gösterir
+      // oturum yoksa misafir olarak açılır (tastify-auth.js): gezinti serbest, yazma/kayıt işlemleri hesap ister
       initEvents();
       initListEvents();
       // Önce ekranı hemen çiz (kayıt okumayı bekleme), sonra kayıtlı veriyi yükleyip yenile
@@ -4789,27 +4789,29 @@
       });
     });
   </script>
-  <script src="tastify-patch.js?v=20261208c"></script>
-  <script src="tastify-social.js?v=20261208c"></script>
-  <script src="tastify-dnd.js?v=20261208c"></script>
-  <script src="tastify-meta.js?v=20261208c"></script>
-  <script src="tastify-import.js?v=20261208c"></script>
-  <script src="tastify-taste.js?v=20261208c"></script>
-  <script src="tastify-3d-lazy.js?v=20261208c"></script>
-  <script src="tastify-curated.js?v=20261208c"></script>
-  <script src="tastify-trending.js?v=20261208c"></script>
-  <script src="tastify-catalog.js?v=20261208c"></script>
-  <script src="tastify-covers.js?v=20261208c"></script>
-  <script src="tastify-posters.js?v=20261208c"></script>
-  <script src="tastify-bots.js?v=20261208c"></script>
-  <script src="tastify-people.js?v=20261208c"></script>
-  <script src="tastify-profile.js?v=20261208c"></script>
-  <script src="tastify-mirror.js?v=20261208c"></script>
-  <script src="tastify-viewall.js?v=20261208c"></script>
-  <script src="tastify-diary.js?v=20261208c"></script>
-  <script src="tastify-content.js?v=20261208c"></script>
-  <script src="tastify-listtab.js?v=20261208c"></script>
-  <script src="tastify-cloudstate.js?v=20261208c"></script>
-  <script src="tastify-shelfcolor.js?v=20261208c"></script>
+  <script src="tastify-patch.js?v=20261209a"></script>
+  <script src="tastify-social.js?v=20261209a"></script>
+  <script src="tastify-dnd.js?v=20261209a"></script>
+  <script src="tastify-meta.js?v=20261209a"></script>
+  <script src="tastify-import.js?v=20261209a"></script>
+  <script src="tastify-taste.js?v=20261209a"></script>
+  <script src="tastify-3d-lazy.js?v=20261209a"></script>
+  <script src="tastify-curated.js?v=20261209a"></script>
+  <script src="tastify-trending.js?v=20261209a"></script>
+  <script src="tastify-catalog.js?v=20261209a"></script>
+  <script src="tastify-covers.js?v=20261209a"></script>
+  <script src="tastify-posters.js?v=20261209a"></script>
+  <script src="tastify-bots.js?v=20261209a"></script>
+  <script src="tastify-people.js?v=20261209a"></script>
+<script src="tastify-moderation.js?v=20261209a"></script>
+  <script src="tastify-profile.js?v=20261209a"></script>
+  <script src="tastify-mirror.js?v=20261209a"></script>
+  <script src="tastify-viewall.js?v=20261209a"></script>
+  <script src="tastify-diary.js?v=20261209a"></script>
+  <script src="tastify-content.js?v=20261209a"></script>
+  <script src="tastify-listtab.js?v=20261209a"></script>
+  <script src="tastify-cloudstate.js?v=20261209a"></script>
+  <script src="tastify-shelfcolor.js?v=20261209a"></script>
+  <script src="tastify-auth.js?v=20261209a"></script>
 </body>
 </html>

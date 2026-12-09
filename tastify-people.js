@@ -307,6 +307,7 @@ const dkey = (h) => String(h || '').replace(/^@/, '').toLowerCase();
         if (curCol && curCol.avatar) { const ab = head.querySelector('.w-24 > div'); if (ab) ab.innerHTML = `<img src="${esc(curCol.avatar)}" class="w-full h-full object-cover" alt=""/>`; }
         if (window.TastifyProfile) TastifyProfile.decorate(head, pv);
         bindFriendBtns(head);
+        if (window.TastifyModeration) TastifyModeration.decorate(head, p);
         { const dz = head.querySelector('#fp-decide'); if (dz) decideBox(dz, p.handle, p.name); }
         const b3 = head.querySelector('[data-3d]'); if (b3) b3.addEventListener('click', () => open3D(p));
 
