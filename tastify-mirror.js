@@ -5,15 +5,25 @@
 (function () {
   'use strict';
   let ref = null; const snap = new Map(); const titles = new Map();                       // koleksiyon id → o koleksiyondaki içerik kimlikleri
-  const key = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const key = (t) => String(t || '').toLowerCase().replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(the|a|an) /, '');
+  // bir içeriğin tüm adları (Türkçe başlık + özgün ad); Letterboxd'dan gelen İngilizce ad, TMDB'den eklenen Türkçe adlı kayıtla eşleşsin
+  const names = (it) => [key(it.title), key(it.altTitle)].filter(Boolean);
+  const yr = (it) => { const m = String(it.subtitle || '').match(/\b(1[89]\d\d|20\d\d)\b/); return m ? m[1] : ''; };
+  const same = (a, b) => { if (a === b) return true; const y1 = yr(a), y2 = yr(b); if (y1 && y2 && y1 !== y2) return false; const n2 = names(b); return names(a).some((n) => n2.includes(n)); };
   const ids = (col) => { const s = new Set(); Object.keys(col.shelves || {}).forEach((c) => (col.shelves[c] || []).forEach((it) => s.add(c + '|' + it.id))); return s; };
-  const rebase = () => { snap.clear(); titles.clear(); (appState.collections || []).forEach((c) => { snap.set(c.id, ids(c)); Object.keys(c.shelves || {}).forEach((cat) => (c.shelves[cat] || []).forEach((it) => titles.set(c.id + '|' + cat + '|' + it.id, key(it.title)))); }); ref = appState; };
+  const rebase = () => { snap.clear(); titles.clear(); (appState.collections || []).forEach((c) => { snap.set(c.id, ids(c)); Object.keys(c.shelves || {}).forEach((cat) => (c.shelves[cat] || []).forEach((it) => titles.set(c.id + '|' + cat + '|' + it.id, { names: names(it), y: yr(it) }))); }); ref = appState; };
 
   function mirror() {
     if (typeof appState === 'undefined' || !appState || !Array.isArray(appState.collections) || !appState.collections.length) return 0;
     if (ref !== appState) rebase();                              // ilk görüş / hesap değişimi: başlangıç durumu alınır (silme sayılmaz), eksikler yine de tamamlanır
-    const main = appState.collections[0]; let added = 0, removed = 0;
+    const main = appState.collections[0]; let added = 0, removed = 0, dedup = 0;
     main.shelves = main.shelves || {};
+    // Temizlik: eskiden yanlışlıkla çoğaltılmış (mirroredFrom'lu) kopyaları, aynı içeriğin asıl kaydı varsa kaldır (Letterboxd'dan gelen asıl kayıt kalır)
+    Object.keys(main.shelves).forEach((cat) => {
+      const l = main.shelves[cat]; if (!Array.isArray(l)) return;
+      const keep = l.filter((x) => !x.mirroredFrom || !l.some((o) => o !== x && !o.mirroredFrom && same(o, x)));
+      if (keep.length !== l.length) { main.shelves[cat] = keep; dedup += l.length - keep.length; }
+    });
     // Kural 2: ana kütüphaneden silinenleri ek koleksiyonlardan da sil
     const oldMain = snap.get(main.id);
     if (oldMain) {
@@ -21,10 +31,12 @@
       oldMain.forEach((cid) => {
         if (now.has(cid)) return;
         const cat = cid.split('|')[0], k = titles.get(main.id + '|' + cid);
-        if (!k || (main.shelves[cat] || []).some((x) => key(x.title) === k)) return;   // aynı başlık hâlâ ana rafta (kimliği değişmiş olabilir)
+        if (!k) return;
+        const ghost = { title: k.names[0] || '', altTitle: k.names[1] || '', subtitle: k.y };
+        if ((main.shelves[cat] || []).some((x) => same(x, ghost))) return;   // aynı içerik hâlâ ana rafta (kimliği değişmiş olabilir)
         appState.collections.slice(1).forEach((col) => {
           const l = col.shelves && col.shelves[cat]; if (!Array.isArray(l)) return;
-          const keep = l.filter((x) => key(x.title) !== k); if (keep.length !== l.length) { removed += l.length - keep.length; col.shelves[cat] = keep; }
+          const keep = l.filter((x) => !same(x, ghost)); if (keep.length !== l.length) { removed += l.length - keep.length; col.shelves[cat] = keep; }
         });
       });
     }
@@ -33,7 +45,7 @@
       Object.keys(col.shelves || {}).forEach((cat) => (col.shelves[cat] || []).forEach((it) => {
         if (!it.title) return;
         const list = main.shelves[cat] = main.shelves[cat] || [];
-        if (list.some((x) => key(x.title) === key(it.title))) return;
+        if (list.some((x) => same(x, it))) return;
         list.unshift(Object.assign({}, it, { id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), mirroredFrom: col.id }));
         if (Array.isArray(main.hiddenCats) && main.hiddenCats.includes(cat)) main.hiddenCats = main.hiddenCats.filter((c) => c !== cat);
         added++;
@@ -76,7 +88,7 @@
     const main = appState.collections[0]; if (!main) return; let n = 0;
     appState.collections.slice(1).forEach((col) => Object.keys(col.shelves || {}).forEach((cat) => (col.shelves[cat] || []).slice().reverse().forEach((it) => {
       if (!it.title) return; main.shelves[cat] = main.shelves[cat] || [];
-      if (main.shelves[cat].some((x) => key(x.title) === key(it.title))) return;
+      if (main.shelves[cat].some((x) => same(x, it))) return;
       main.shelves[cat].unshift(Object.assign({}, it, { id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), mirroredFrom: col.id })); n++;
       if (Array.isArray(main.hiddenCats) && main.hiddenCats.includes(cat)) main.hiddenCats = main.hiddenCats.filter((c) => c !== cat);
     })));
