@@ -169,10 +169,7 @@
     let soc = $('tf-social'); const bio = $('profile-bio');
     if (bio && !soc) { soc = document.createElement('div'); soc.id = 'tf-social'; soc.className = 'tf-social flex flex-wrap gap-1.5 pt-1 justify-center sm:justify-start'; bio.after(soc); }
     if (soc) soc.innerHTML = socialHtml(appState.profile.social);
-    if (!$('btn-customize-profile')) {
-      const eb = $('btn-edit-profile');
-      if (eb) { const nb = document.createElement('button'); nb.type = 'button'; nb.id = 'btn-customize-profile'; nb.className = eb.className; nb.textContent = '🎨 Özelleştir'; eb.after(nb); nb.addEventListener('click', openCustomize); }
-    }
+    { const old = $('btn-customize-profile'); if (old) old.remove(); }   // Özelleştir artık Profili Düzenle içinde (Tasarım sekmesi)
   }
 
   /* ---- başkasının profili (tastify-people.js çağırır) ---- */
@@ -198,7 +195,7 @@
     const m = document.createElement('div'); m.id = 'tf-theme-modal';
     m.className = 'fixed inset-0 z-[65] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md';
     m.innerHTML = `<div class="w-full max-w-xl rounded-3xl bg-[#161122] border border-purple-500/45 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
-      <div class="px-6 py-4 border-b border-purple-500/25 flex items-center justify-between flex-shrink-0"><div><span class="text-[11px] font-bold uppercase tracking-wider text-lime-300">Profil</span><h3 class="text-lg font-bold text-white">Profilini Özelleştir</h3></div><button type="button" id="tt-x" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 text-purple-200 cursor-pointer">✕</button></div>
+      <div class="px-6 py-4 border-b border-purple-500/25 flex items-center justify-between flex-shrink-0"><div><span class="text-[11px] font-bold uppercase tracking-wider text-lime-300">Profil</span><h3 class="text-lg font-bold text-white">Profili Düzenle</h3></div><button type="button" id="tt-x" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 text-purple-200 cursor-pointer">✕</button></div>
       <div class="p-6 space-y-6 overflow-y-auto">
         <section class="space-y-2"><h4 class="text-xs font-extrabold uppercase tracking-wider text-purple-200">Bu tasarım nereye uygulansın?</h4>
           <div class="flex flex-col sm:flex-row gap-2"><button type="button" id="tt-scope-col" class="tt-mode" style="text-align:left"></button><button type="button" id="tt-scope-all" class="tt-mode" style="text-align:left">Tüm profil (varsayılan tasarım)</button></div>
@@ -272,9 +269,10 @@
     $('tt-reset').addEventListener('click', () => { draft = { a: '', b: '', card: '', shelf: '', banner: '', bg: '', dim: 60, bannerMode: 'image', bannerC1: DEF_FX.c1, bannerC2: DEF_FX.c2, bannerAng: DEF_FX.ang, bgMode: 'image', bgC1: DEF_FX.c1, bgC2: DEF_FX.c2, bgAng: DEF_FX.ang, social: draft.social }; draft.a = PRESETS[0].a; draft.b = PRESETS[0].b; draft.card = PRESETS[0].card; sync(); });
     const closeM = (revert) => { if (revert) { applyOwnTheme(saved); } if (window.TastifyShelfColor) TastifyShelfColor.apply(null); m.classList.add('hidden'); m.classList.remove('flex'); };
     $('tt-scope-col').addEventListener('click', () => setScope('col')); $('tt-scope-all').addEventListener('click', () => setScope('all'));
-    $('tt-x').addEventListener('click', () => closeM(true)); $('tt-cancel').addEventListener('click', () => closeM(true));
-    m.addEventListener('click', (e) => { if (e.target === m) closeM(true); });
+    $('tt-x').addEventListener('click', () => { closeM(true); try { closeProfileModal(); } catch (e) {} }); $('tt-cancel').addEventListener('click', () => { closeM(true); try { closeProfileModal(); } catch (e) {} });
+    m.addEventListener('click', (e) => { if (e.target === m) { closeM(true); try { closeProfileModal(); } catch (e2) {} } });
     $('tt-save').addEventListener('click', async () => {
+      if (!applyInfo()) return;
       const bad = NETS.filter(([k]) => draft.social[k] && !socialUrl(k, draft.social[k])).map((n) => n[1]);
       if (bad.length) { err('Geçersiz bağlantı: ' + bad.join(', ') + '. Kullanıcı adı ya da o sitenin adresini yaz.'); return; }
       const ct = curTheme(draft);
@@ -285,7 +283,7 @@
       else appState.profile.theme = isDefault ? null : built;
       appState.profile.social = cleanSocial(draft.social);
       await savePersistentState(appState, true);
-      closeM(false); renderOwn();
+      closeM(false); renderOwn(); try { closeProfileModal(); renderProfileView(); } catch (e) {}
       if (window.TastifySocial) window.TastifySocial.publishLib();
       toast(scope === 'col' && colOf() ? `“${colOf().name}” koleksiyonunun tasarımı kaydedildi (diğerleri etkilenmedi).` : 'Profil görünümün kaydedildi.');
     });
@@ -342,7 +340,9 @@
     return { a: d.a, b: d.b, card: d.card, shelf: HEX.test(d.shelf || '') ? d.shelf : '', banner: d.bannerMode === 'image' ? d.banner : '', bannerFx: fx('banner'), bg: d.bgMode === 'image' ? d.bg : '', bgFx: fx('bg'), dim: d.dim };
   }
   function applyOwnTheme(t) { const v = $('view-profile'); applyTheme(v, t, { isolate: true }); }
+  let designDirty = false;
   function sync(light) {
+    designDirty = true;
     const m = $('tf-theme-modal');
     ['a', 'b', 'card'].forEach((k) => { $('tt-' + k).value = HEX.test(draft[k]) ? draft[k] : '#000000'; });
     $('tt-dim').value = draft.dim; $('tt-dim-v').textContent = draft.dim;
@@ -395,7 +395,7 @@
       social: Object.assign({}, appState.profile.social || {}) };
     draftAv = col ? (col.avatar || '') : ''; paintAv();
     draft_src = {}; m.classList.remove('hidden'); m.classList.add('flex'); $('tt-err').classList.add('hidden');
-    sync();
+    sync(); designDirty = false;
   }
 
   /* ---- sağ üst hesap düğmesi: profil fotoğrafı (yuvarlak) ---- */
@@ -414,5 +414,40 @@
   window.navigateTo = function (route) { const r = origNav.apply(this, arguments); try { renderOwn(); syncHeaderAvatar(); } catch (e) {} return r; };
   document.addEventListener('DOMContentLoaded', () => { const iv = setInterval(() => { if (typeof stateLoaded !== 'undefined' && stateLoaded) { try { renderOwn(); } catch (e) {} } syncHeaderAvatar(); }, 1200); setTimeout(() => clearInterval(iv), 600000); });
 
-  window.TastifyProfile = { applyTheme, decorate, socialUrl, socialHtml, cleanSocial, renderOwn, openCustomize, syncHeaderAvatar, PRESETS, NETS };
+  /* ---- Profili Düzenle: tek pencere, iki sekme (Bilgiler / Tasarım) ---- */
+  function applyInfo() {
+    const nm = $('input-profile-name'), un = $('input-profile-username');
+    const pmod = $('profile-modal'); if (!nm || !un || !pmod || !pmod.dataset.tfEditing) return true;   // yalnızca Profili Düzenle içinden açıldıysa
+    const name = nm.value.trim(); let username = un.value.trim();
+    if (!name || !username) { showTab('info'); (!name ? nm : un).focus(); try { showToast('Görünen ad ve kullanıcı adı boş olamaz.'); } catch (e) {} return false; }
+    if (!username.startsWith('@')) username = '@' + username;
+    appState.profile.name = name; appState.profile.username = username; appState.profile.bio = $('input-profile-bio').value.trim();
+    if (typeof pendingAvatarDataUrl !== 'undefined' && pendingAvatarDataUrl !== null) appState.profile.avatar = pendingAvatarDataUrl;
+    return true;
+  }
+  function tabBar(active) {
+    const d = document.createElement('div'); d.className = 'tf-tabs flex gap-1 px-6 pt-3 border-b border-purple-500/20 flex-shrink-0';
+    d.innerHTML = [['info', 'Bilgiler'], ['design', 'Tasarım']].map(([k, t]) => `<button type="button" data-tab="${k}" class="px-4 py-2 rounded-t-xl text-xs font-extrabold uppercase tracking-wider cursor-pointer ${k === active ? 'bg-lime-400 text-slate-950' : 'text-purple-200 hover:bg-white/10'}">${t}</button>`).join('');
+    d.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+    return d;
+  }
+  function showTab(tab) {
+    const pm = $('profile-modal'), tm = $('tf-theme-modal'); if (!pm || !tm) return;
+    const on = tab === 'design' ? tm : pm, off = tab === 'design' ? pm : tm;
+    off.classList.add('hidden'); off.classList.remove('flex'); on.classList.remove('hidden'); on.classList.add('flex');
+  }
+  function openEditor(tab) {
+    openProfileModal(); openCustomize();             // ikisi de hazırlanır, sekmeyle değiştirilir
+    const pm = $('profile-modal'), tm = $('tf-theme-modal'); pm.dataset.tfEditing = '1';
+    [[pm, 'info', pm.querySelector(':scope > div > div')], [tm, 'design', tm.querySelector(':scope > div > div')]].forEach(([mod, k, head]) => {
+      mod.querySelectorAll('.tf-tabs').forEach((x) => x.remove()); if (head) head.after(tabBar(k));
+    });
+    const hs = pm.querySelector('h3'); if (hs) hs.textContent = 'Profili Düzenle';
+    showTab(tab === 'design' ? 'design' : 'info');
+  }
+  function saveDesignIfChanged() {
+    if (designDirty) { $('tt-save').click(); return true; }
+    $('tt-cancel').click(); return false;           // tasarım değişmediyse yalnızca kapat (önizlemeyi geri al)
+  }
+  window.TastifyProfile = { openEditor, saveDesignIfChanged, applyTheme, decorate, socialUrl, socialHtml, cleanSocial, renderOwn, openCustomize, syncHeaderAvatar, PRESETS, NETS };
 })();

@@ -694,7 +694,7 @@
 
             <div class="space-y-2 max-w-xl">
               <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-                <h2 id="profile-display-name" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Kaan Alp</h2>
+                <h2 id="profile-display-name" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight"></h2>
                 <span id="profile-username" class="text-xs font-bold px-3 py-1 rounded-full bg-purple-600/30 text-purple-200 border border-purple-400/30">@spidey</span>
                 <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-lime-400/15 text-lime-300 border border-lime-400/35">Tastify Üyesi</span>
               </div>
@@ -1261,7 +1261,7 @@
           <label class="block text-xs font-bold uppercase tracking-wider text-purple-200 mb-1.5">Raf Rengi</label>
           <div class="flex items-center gap-3"><input id="shelf-meta-color" type="color" value="#161122" class="h-10 w-14 rounded-lg bg-transparent cursor-pointer"/>
             <label class="flex items-center gap-2 text-xs text-purple-100 cursor-pointer"><input id="shelf-meta-color-on" type="checkbox"/> Bu rafa özel renk kullan</label></div>
-          <p class="text-[11px] text-purple-300/60 mt-1">Kapalıysa raf, koleksiyonun/profilin raf rengini (Özelleştir → Raf rengi) kullanır.</p>
+          <p class="text-[11px] text-purple-300/60 mt-1">Kapalıysa raf, koleksiyonun/profilin raf rengini (Profili Düzenle → Tasarım → Raf rengi) kullanır.</p>
         </div>
         <p class="text-[11px] text-purple-300/60">Değişiklik sadece bu koleksiyondaki rafı etkiler.</p>
         <div class="flex items-center justify-between gap-3 pt-1">
@@ -1621,13 +1621,20 @@
       return { movies: [], series: [], comics: [], games: [], music: [] };
     }
 
+    // Varsayılan profil: oturum açık ve @spidey değilse o hesabın adı/kullanıcı adı (başkasının adı görünmesin)
+    function defaultProfileInfo() {
+      const S = window.TASTIFY_SESSION;
+      if (S && S.handle && S.handle !== 'spidey') return { name: S.name || S.handle, username: '@' + S.handle, bio: '' };
+      return { name: 'Kaan Alp', username: '@spidey', bio: 'with great power comes great responsibility • Sinema, kitap, oyun ve albüm arşivimi raflarda yaşatıyorum.' };
+    }
     function getDefaultAppState() {
+      const _dp = defaultProfileInfo();
       const defaultColId = 'col_default_main';
       return {
         profile: {
-          name: 'Kaan Alp',
-          username: '@spidey',
-          bio: 'with great power comes great responsibility • Sinema, kitap, oyun ve albüm arşivimi raflarda yaşatıyorum.',
+          name: _dp.name,
+          username: _dp.username,
+          bio: _dp.bio,
           avatar: '',
           theme: null,
           social: {}
@@ -1788,9 +1795,10 @@
       }
 
       const profileRaw = raw.profile && typeof raw.profile === 'object' ? raw.profile : {};
-      const cleanUsername = String(profileRaw.username || '@spidey').trim();
+      const _dp = defaultProfileInfo();
+      const cleanUsername = String(profileRaw.username || _dp.username).trim();
       const profile = {
-        name: String(profileRaw.name || 'Kaan Alp').trim() || 'Kaan Alp',
+        name: String(profileRaw.name || _dp.name).trim() || _dp.name,
         username: cleanUsername.startsWith('@') ? cleanUsername : '@' + cleanUsername,
         bio: String(profileRaw.bio || ''),
         avatar: String(profileRaw.avatar || ''),
@@ -4383,6 +4391,7 @@
       const modal = document.getElementById('profile-modal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
+      delete modal.dataset.tfEditing;
       pendingAvatarDataUrl = null;
     }
 
@@ -4725,9 +4734,9 @@
         renderProfileView();
       });
 
-      document.getElementById('btn-edit-profile').addEventListener('click', openProfileModal);
-      document.getElementById('close-profile-modal').addEventListener('click', closeProfileModal);
-      document.getElementById('cancel-profile-modal').addEventListener('click', closeProfileModal);
+      document.getElementById('btn-edit-profile').addEventListener('click', () => { if (window.TastifyProfile && TastifyProfile.openEditor) TastifyProfile.openEditor(); else openProfileModal(); });
+      document.getElementById('close-profile-modal').addEventListener('click', () => { closeProfileModal(); const c = document.getElementById('tt-cancel'); if (c) c.click(); });
+      document.getElementById('cancel-profile-modal').addEventListener('click', () => { closeProfileModal(); const c = document.getElementById('tt-cancel'); if (c) c.click(); });
 
       const avatarInput = document.getElementById('input-profile-avatar');
       document.getElementById('btn-pick-avatar').addEventListener('click', () => avatarInput.click());
@@ -4739,7 +4748,7 @@
 
       document.getElementById('profile-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const name = document.getElementById('input-profile-name').value.trim() || 'Kaan Alp';
+        const name = document.getElementById('input-profile-name').value.trim() || defaultProfileInfo().name;
         let username = document.getElementById('input-profile-username').value.trim() || '@spidey';
         if (!username.startsWith('@')) username = '@' + username;
         const bio = document.getElementById('input-profile-bio').value.trim();
@@ -4753,6 +4762,7 @@
         closeProfileModal();
         showToast('Profil bilgilerin kalıcı olarak güncellendi!');
         renderProfileView();
+        if (window.TastifyProfile && TastifyProfile.saveDesignIfChanged) TastifyProfile.saveDesignIfChanged();   // Tasarım sekmesinde değişiklik yapıldıysa o da kaydedilir
       });
 
       document.getElementById('btn-clear-all').addEventListener('click', () => {
