@@ -236,7 +236,7 @@ const dkey = (h) => String(h || '').replace(/^@/, '').toLowerCase();
   let loading3d = null;
   function load3d() {
     if (window.Tastify3D) return Promise.resolve(window.Tastify3D);
-    return loading3d || (loading3d = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'tastify-3d.js?v=20261209c'; s.onload = () => res(window.Tastify3D); s.onerror = () => { loading3d = null; rej(new Error('3D modülü yüklenemedi')); }; document.head.appendChild(s); }));
+    return loading3d || (loading3d = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'tastify-3d.js?v=20261209d'; s.onload = () => res(window.Tastify3D); s.onerror = () => { loading3d = null; rej(new Error('3D modülü yüklenemedi')); }; document.head.appendChild(s); }));
   }
   async function open3D(p) {
     if (!p) return;
@@ -450,9 +450,23 @@ const dkey = (h) => String(h || '').replace(/^@/, '').toLowerCase();
     const prev = typeof currentRoute !== 'undefined' ? currentRoute : null;
     const r = origNav.apply(this, arguments);
     if (route === 'location') { if (prev !== 'location') EM.tab = 'app'; setTab(EM.tab); }
-    if (route === 'friends') { const b = $('view-friends'); renderFriends(); }
+    if (route === 'friends') {
+      renderFriends();
+      document.querySelectorAll('.nav-tab-btn').forEach((btn) => { if (btn.getAttribute('data-nav') === 'profile') { btn.classList.remove('text-purple-300/70'); btn.classList.add('text-lime-300'); } });
+    }
     return r;
   };
+  // Arkadaşlar: profildeki koleksiyon kutularının yanında
+  function addFriendsPill() {
+    const strip = $('collections-strip'); if (!strip || $('tf-friends-pill')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'tf-friends-pill';
+    b.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-[#0D0A14]/90 hover:bg-purple-900/30 text-lime-300 border border-lime-400/40 transition cursor-pointer text-xs font-extrabold';
+    b.innerHTML = '<span>👥 Arkadaşlar</span><span id="friends-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-black bg-lime-400 text-slate-950"></span>';
+    b.addEventListener('click', () => navigateTo('friends'));
+    strip.appendChild(b); updateBadge();
+  }
+  const origRPV = window.renderProfileView;
+  window.renderProfileView = function () { const r = origRPV.apply(this, arguments); try { addFriendsPill(); } catch (e) {} return r; };
   const origRL = window.renderLocationView;
   window.renderLocationView = function () { const r = origRL.apply(this, arguments); syncCrossing(); return r; };
   window.openUserProfileByHandle = function (h) { return openFull(h); };

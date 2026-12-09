@@ -44,6 +44,8 @@
 .tf3d-item{position:absolute;cursor:pointer;background-size:cover,cover;background-position:center;border-radius:2px;box-shadow:0 3px 5px rgba(0,0,0,.5);transition:transform .15s;outline:0;backface-visibility:hidden}
 .tf3d-item:hover{transform:translateZ(18px);outline:2px solid #a3e635}
 .tf3d-light .tf3d-item{box-shadow:none}
+.tf3d-light .tf3d-vig{display:none}
+#tf3d.tf3d-drag .tf3d-item{pointer-events:none}
 .tf3d-plank{position:absolute;transform-origin:0 0}
 .tf3d-sign{position:absolute;transform-origin:50% 50%;text-align:center;font-weight:900;letter-spacing:.3em;text-transform:uppercase;font-size:44px;white-space:nowrap;text-shadow:0 0 22px currentColor}
 .tf3d-hud{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:10px 12px;background:linear-gradient(#05040dee,#05040d00);z-index:5;flex-wrap:wrap}
@@ -119,18 +121,31 @@
   /* ---------------- sahne ---------------- */
   const T = () => TEMPLATES[st.tpl] || TEMPLATES.neon;
   function plane(w, h, tr, bg, extra) { const d = document.createElement('div'); d.className = 'tf3d-plane'; d.style.cssText = `width:${w}px;height:${h}px;transform:${tr};background:${bg};${extra || ''}`; return d; }
+  const PERIOD = 430;
   function wallBg(t) {
+    const bs = t.base || t.shelf;
+    const trim = `linear-gradient(to top,${bs} 0 16px,rgba(255,255,255,.2) 16px 18px,transparent 18px),linear-gradient(to bottom,${bs} 0 12px,rgba(0,0,0,.28) 12px 14px,transparent 14px)`;
     const base = `linear-gradient(${t.wall},${t.wall2})`;
-    if (t.wallType === 'panel') return `linear-gradient(to bottom,transparent 0 60%,rgba(0,0,0,.3) 60% 61%,rgba(255,255,255,.06) 61% 62%,rgba(0,0,0,.16) 62%),repeating-linear-gradient(90deg,transparent 0 118px,rgba(0,0,0,.22) 118px 121px,transparent 121px 240px),${base}`;
-    if (t.wallType === 'brick') return `repeating-linear-gradient(0deg,rgba(0,0,0,.3) 0 3px,transparent 3px 22px),repeating-linear-gradient(90deg,rgba(0,0,0,.22) 0 3px,transparent 3px 56px),${base}`;
-    if (t.wallType === 'stripe') return `repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 40px,rgba(0,0,0,.14) 40px 80px),${base}`;
-    return base;
+    let mid = base;
+    if (t.wallType === 'panel') mid = `linear-gradient(to bottom,transparent 0 60%,rgba(0,0,0,.3) 60% 61%,rgba(255,255,255,.06) 61% 62%,rgba(0,0,0,.16) 62%),repeating-linear-gradient(90deg,transparent 0 118px,rgba(0,0,0,.22) 118px 121px,transparent 121px 240px),${base}`;
+    else if (t.wallType === 'brick') mid = `repeating-linear-gradient(0deg,rgba(0,0,0,.3) 0 3px,transparent 3px 22px),repeating-linear-gradient(90deg,rgba(0,0,0,.22) 0 3px,transparent 3px 56px),${base}`;
+    else if (t.wallType === 'stripe') mid = `repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 40px,rgba(0,0,0,.14) 40px 80px),${base}`;
+    return trim + ',' + mid;
   }
   function floorBg(t) {
-    if (t.floorType === 'tile') return `linear-gradient(rgba(255,255,255,.08) 0 2px,transparent 2px) 0 0/150px 150px,linear-gradient(90deg,rgba(255,255,255,.08) 0 2px,transparent 2px) 0 0/150px 150px,linear-gradient(${t.floor},${t.floor2})`;
-    if (t.floorType === 'concrete') return `repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 300px),repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 2px,transparent 2px 300px),radial-gradient(circle at 30% 40%,${t.floor2},${t.floor})`;
-    if (t.floorType === 'carpet') return `repeating-linear-gradient(45deg,rgba(255,255,255,.035) 0 3px,transparent 3px 7px),${t.floor}`;
-    return `repeating-linear-gradient(90deg,rgba(0,0,0,.28) 0 2px,transparent 2px 90px),repeating-linear-gradient(0deg,${t.floor} 0 120px,${t.floor2} 120px 240px)`;
+    const lamp = t.lamp || '#fff';
+    const pools = `radial-gradient(circle 190px at 50% 215px,${lamp}38,transparent 68%) 50% 5px/380px ${PERIOD}px repeat-y`;
+    const rug = t.rug ? `linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.07)) 50% 144px/368px calc(100% - 288px) no-repeat,linear-gradient(${t.rug},${t.rug}) 50% 130px/396px calc(100% - 260px) no-repeat,linear-gradient(rgba(255,255,255,.22),rgba(255,255,255,.22)) 50% 124px/408px calc(100% - 248px) no-repeat,` : '';
+    let base;
+    if (t.floorType === 'tile') base = `linear-gradient(rgba(255,255,255,.08) 0 2px,transparent 2px) 0 0/150px 150px,linear-gradient(90deg,rgba(255,255,255,.08) 0 2px,transparent 2px) 0 0/150px 150px,linear-gradient(${t.floor},${t.floor2})`;
+    else if (t.floorType === 'concrete') base = `repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 300px),repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 2px,transparent 2px 300px),radial-gradient(circle at 30% 40%,${t.floor2},${t.floor})`;
+    else if (t.floorType === 'carpet') base = `repeating-linear-gradient(45deg,rgba(255,255,255,.035) 0 3px,transparent 3px 7px),${t.floor}`;
+    else base = `repeating-linear-gradient(90deg,rgba(0,0,0,.28) 0 2px,transparent 2px 90px),repeating-linear-gradient(0deg,${t.floor} 0 120px,${t.floor2} 120px 240px)`;
+    return rug + pools + ',' + base;
+  }
+  function ceilBg(t) {
+    const lamp = t.lamp || '#fff';
+    return `linear-gradient(to bottom,${lamp} 0 90px,transparent 90px) 50% 175px/90px ${PERIOD}px repeat-y,radial-gradient(circle 100px at 50% 100px,${lamp}99,transparent) 50% 120px/200px ${PERIOD}px repeat-y,${t.ceil}`;
   }
   function skyBg(t) {
     if (t.sky === 'night') return 'radial-gradient(circle at 20% 30%,#fff 0 1px,transparent 2px),radial-gradient(circle at 70% 20%,#fff 0 1px,transparent 2px),radial-gradient(circle at 55% 70%,#cfe 0 1px,transparent 2px),radial-gradient(circle at 85% 60%,#fff 0 1px,transparent 2px),linear-gradient(#0b1030,#1b2a5a)';
@@ -140,36 +155,20 @@
     const t = T(), L = st.L, W = ROOM_W, H = ROOM_H;
     world.innerHTML = '';
     const wb = wallBg(t);
-    // duvarlar, zemin, tavan
-    world.appendChild(plane(L, H, `translate3d(${-W / 2}px,${-H / 2}px,0) rotateY(90deg)`, wb));
-    world.appendChild(plane(L, H, `translate3d(${W / 2}px,${-H / 2}px,${-L}px) rotateY(-90deg)`, wb));
+    // yalnızca 6 kabuk katmanı: süpürgelik, silme, halı, lamba ve ışık lekeleri arka plan olarak çizilir (katman sayısı = performans)
+    world.appendChild(plane(L, H, `translate3d(${-W / 2}px,${-H / 2}px,0) rotateY(90deg)`, wb, 'backface-visibility:hidden'));
+    world.appendChild(plane(L, H, `translate3d(${W / 2}px,${-H / 2}px,${-L}px) rotateY(-90deg)`, wb, 'backface-visibility:hidden'));
     world.appendChild(plane(W, L, `translate3d(${-W / 2}px,${H / 2}px,0) rotateX(-90deg)`, floorBg(t)));
-    world.appendChild(plane(W, L, `translate3d(${-W / 2}px,${-H / 2}px,0) rotateX(-90deg)`, t.ceil));
-    world.appendChild(plane(W, H, `translate3d(${-W / 2}px,${-H / 2}px,${-L}px)`, wb));
-    world.appendChild(plane(W, H, `translate3d(${-W / 2}px,${-H / 2}px,2px)`, wb)); // giriş duvarı (arkada boşluk görünmesin)
-    // süpürgelik + tavan silmesi
-    const bs = t.base || t.shelf;
-    [[-W / 2, 0, 90], [W / 2, -L, -90]].forEach(([x, z, ry]) => {
-      world.appendChild(plane(L, 16, `translate3d(${x}px,${H / 2 - 16}px,${z}px) rotateY(${ry}deg)`, bs, 'border-top:2px solid rgba(255,255,255,.18)'));
-      world.appendChild(plane(L, 12, `translate3d(${x}px,${-H / 2}px,${z}px) rotateY(${ry}deg)`, bs, 'border-bottom:2px solid rgba(0,0,0,.25)'));
-    });
-    world.appendChild(plane(W, 16, `translate3d(${-W / 2}px,${H / 2 - 16}px,${-L + 2}px)`, bs));
-    // halı (orta yol)
-    if (t.rug) world.appendChild(plane(W * 0.44, L - 260, `translate3d(${-W * 0.22}px,${H / 2 - 2}px,-130px) rotateX(-90deg)`, t.rug, 'box-shadow:inset 0 0 0 5px rgba(255,255,255,.14),inset 0 0 0 14px rgba(0,0,0,.2),inset 0 0 0 17px rgba(255,255,255,.1)'));
-    // tavan lambaları + zemindeki ışık havuzları
-    for (let zc = 220; zc < L - 80; zc += 430) {
-      world.appendChild(plane(90, 90, `translate3d(-45px,${-H / 2 + 2}px,${-zc + 45}px) rotateX(-90deg)`, t.lamp || '#fff', `border-radius:12px;box-shadow:0 0 38px 14px ${(t.lamp || '#fff')}99`));
-      world.appendChild(plane(380, 380, `translate3d(-190px,${H / 2 - 3}px,${-zc + 190}px) rotateX(-90deg)`, `radial-gradient(circle,${(t.lamp || '#fff')}38,transparent 68%)`));
-    }
+    world.appendChild(plane(W, L, `translate3d(${-W / 2}px,${-H / 2}px,0) rotateX(-90deg)`, ceilBg(t), 'backface-visibility:hidden'));
+    world.appendChild(plane(W, H, `translate3d(${-W / 2}px,${-H / 2}px,${-L}px)`, wb, 'backface-visibility:hidden'));
+    world.appendChild(plane(W, H, `translate3d(${-W / 2}px,${-H / 2}px,2px)`, wb)); // giriş duvarı
     // uç duvar: pencere (veya sinema perdesi) + giriş kapısı
     const ex = (w, h, x, y, z, bg, extra) => world.appendChild(plane(w, h, `translate3d(${x}px,${y}px,${z}px)`, bg, extra));
-    if (t.sky && t.sky !== 'none') {
-      ex(260, 200, -130, -H / 2 + 90, -L + 2, skyBg(t), `border:8px solid ${t.edge};box-shadow:0 0 60px ${t.accent}55`);
-      ex(8, 200, -4, -H / 2 + 90, -L + 3, t.edge); ex(260, 8, -130, -H / 2 + 186, -L + 3, t.edge);
-    } else ex(300, 180, -150, -H / 2 + 100, -L + 2, `linear-gradient(135deg,#0a0a0a,#1c1c22)`, `border:6px solid ${t.edge};box-shadow:0 0 70px ${t.accent}66`);
+    if (t.sky && t.sky !== 'none') ex(260, 200, -130, -H / 2 + 90, -L + 2, `linear-gradient(${t.edge},${t.edge}) 50% 0/8px 100% no-repeat,linear-gradient(${t.edge},${t.edge}) 0 96px/100% 8px no-repeat,${skyBg(t)}`, `border:8px solid ${t.edge}`);
+    else ex(300, 180, -150, -H / 2 + 100, -L + 2, `linear-gradient(135deg,#0a0a0a,#1c1c22)`, `border:6px solid ${t.edge}`);
     ex(120, 230, -60, H / 2 - 230, 1, `linear-gradient(90deg,${t.shelf},${t.edge})`, `border:6px solid ${t.base || t.edge};border-radius:6px 6px 0 0`);
     if (['neon', 'cinema', 'cyber', 'space'].includes(st.tpl)) {
-      [-(W / 2 - 4), (W / 2 - 4)].forEach((x) => world.appendChild(plane(6, L, `translate3d(${x}px,${H / 2 - 3}px,0) rotateX(-90deg)`, t.edge, `box-shadow:0 0 24px ${t.edge}`)));
+      [-(W / 2 - 4), (W / 2 - 4)].forEach((x) => world.appendChild(plane(6, L, `translate3d(${x}px,${H / 2 - 3}px,0) rotateX(-90deg)`, t.edge)));
     }
     st.zones.forEach((zn) => {
       const sg = document.createElement('div'); sg.className = 'tf3d-sign';
@@ -183,14 +182,11 @@
     const t = T(); const g = document.createElement('div'); g.className = 'tf3d-grp';
     const z0 = zn.z0 + 80 + idx * BAY_W;
     g.style.transform = side === 0 ? `translate3d(${-ROOM_W / 2}px,${-ROOM_H / 2 + 12}px,${-z0}px) rotateY(90deg)` : `translate3d(${ROOM_W / 2}px,${-ROOM_H / 2 + 12}px,${-(z0 + BAY_W)}px) rotateY(-90deg)`;
-    g.appendChild(plane(BAY_W, ROOM_H - 24, 'translate3d(0,0,1px)', t.back, `box-shadow:inset 0 0 60px rgba(0,0,0,.45)`));
+    g.appendChild(plane(BAY_W, ROOM_H - 24, 'translate3d(0,0,1px)', `linear-gradient(90deg,rgba(0,0,0,.4),transparent 14%,transparent 86%,rgba(0,0,0,.4)),${t.back}`, 'backface-visibility:hidden'));
     for (let k = 0; k <= TIERS; k++) {
       const y = 20 + k * TIER_H;
-      g.appendChild(plane(BAY_W, DEPTH, `translate3d(0,${y}px,0) rotateX(90deg)`, t.shelf, `border-top:3px solid ${t.edge}`));
-      if (k < TIERS) g.appendChild(plane(BAY_W, 4, `translate3d(0,${y}px,${DEPTH}px)`, t.edge, `box-shadow:0 0 10px ${t.edge}66`));
+      g.appendChild(plane(BAY_W, DEPTH, `translate3d(0,${y}px,0) rotateX(90deg)`, t.shelf, `border-top:4px solid ${t.edge}`));
     }
-    g.appendChild(plane(8, TIERS * TIER_H + 6, `translate3d(0,20px,0) rotateY(90deg)`, t.shelf));
-    g.appendChild(plane(8, TIERS * TIER_H + 6, `translate3d(${BAY_W}px,20px,0) rotateY(90deg)`, t.shelf));
     const globalBay = side + 2 * idx; // 0,1,2,3… (sol/sağ dönüşümlü)
     const start = globalBay * zn.per; const list = (st.items[zn.type] || []).slice(start, start + zn.per);
     const [iw, ih] = itemSize(zn.type);
@@ -213,7 +209,7 @@
     const zpos = -st.z; const want = new Set();
     st.zones.forEach((zn) => { for (let side = 0; side < 2; side++) for (let idx = 0; idx < zn.perSide; idx++) {
       const gb = side + 2 * idx; if (gb >= zn.bays) continue;
-      const z0 = zn.z0 + 80 + idx * BAY_W; if (z0 + BAY_W < zpos - 700 || z0 > zpos + (st.light ? 1100 : 1500)) continue;
+      const z0 = zn.z0 + 80 + idx * BAY_W; if (z0 + BAY_W < zpos - 380 || z0 > zpos + (st.light ? 800 : 1100)) continue;
       want.add(zn.type + '|' + side + '|' + idx);
     } });
     st.bays.forEach((el, k) => { if (!want.has(k)) { el.remove(); st.bays.delete(k); } });
@@ -229,7 +225,7 @@
   let lastRefresh = 0;
   function loop(ts) {
     st.raf = requestAnimationFrame(loop);
-    const dt = Math.min(0.05, (ts - (st.last || ts)) / 1000); st.last = ts;
+    const raw = (ts - (st.last || ts)) / 1000; const dt = Math.min(0.05, raw); st.last = ts;
     const k = st.keys; const sp = 340, rot = 95;
     let f = (k.w || k.ArrowUp ? 1 : 0) - (k.s || k.ArrowDown ? 1 : 0), s = (k.e ? 1 : 0) - (k.q ? 1 : 0), r = (k.d || k.ArrowRight ? 1 : 0) - (k.a || k.ArrowLeft ? 1 : 0);
     if (st.pad) { f += st.pad.f || 0; r += st.pad.r || 0; }
@@ -242,7 +238,9 @@
     }
     st.x = Math.max(-ROOM_W / 2 + FRONT, Math.min(ROOM_W / 2 - FRONT, st.x)); st.z = Math.max(-st.L + 160, Math.min(-FRONT, st.z));
     const ck = st.x.toFixed(1) + '|' + st.z.toFixed(1) + '|' + st.yaw.toFixed(2) + '|' + st.pitch.toFixed(2);
-    if (ck !== st.camKey) { st.camKey = ck; applyCam(); if (ts - lastRefresh > 160) { lastRefresh = ts; refreshBays(); } }
+    if (ck !== st.camKey) { st.camKey = ck;
+      // kamera hareket ederken kare süresini izle; yavaşsa otomatik hafif moda geç
+      if (!st.light && raw > 0 && raw < 0.5) { st.fa = (st.fa || 0) + raw; st.fn = (st.fn || 0) + 1; if (st.fn >= 50) { const avg = st.fa / st.fn; st.fa = st.fn = 0; if (avg > 0.028) { st.light = true; if (root.el) root.el.classList.add('tf3d-light'); lastRefresh = 0; } } } applyCam(); if (ts - lastRefresh > 160) { lastRefresh = ts; refreshBays(); } }
   }
   function bindInput() {
     const view = q('.tf3d-view', root.el);
@@ -252,8 +250,8 @@
     root.cleanup = [() => window.removeEventListener('keydown', kd), () => window.removeEventListener('keyup', ku)];
     let drag = null;
     view.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, yaw: st.yaw, pitch: st.pitch, moved: false }; st.dragged = false; });
-    window.addEventListener('pointermove', onMove); function onMove(e) { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 6) { drag.moved = true; st.dragged = true; } if (drag.moved) { st.yaw = drag.yaw + dx * 0.18; st.pitch = Math.max(-16, Math.min(16, drag.pitch - dy * 0.1)); } }
-    window.addEventListener('pointerup', onUp); function onUp() { drag = null; setTimeout(() => { st.dragged = false; }, 30); }
+    window.addEventListener('pointermove', onMove); function onMove(e) { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 6) { if (!drag.moved && root.el) root.el.classList.add('tf3d-drag'); drag.moved = true; st.dragged = true; } if (drag.moved) { st.yaw = drag.yaw + dx * 0.18; st.pitch = Math.max(-16, Math.min(16, drag.pitch - dy * 0.1)); } }
+    window.addEventListener('pointerup', onUp); function onUp() { drag = null; if (root.el) root.el.classList.remove('tf3d-drag'); setTimeout(() => { st.dragged = false; }, 30); }
     root.cleanup.push(() => window.removeEventListener('pointermove', onMove), () => window.removeEventListener('pointerup', onUp));
     view.addEventListener('wheel', (e) => { e.preventDefault(); const a = st.yaw * Math.PI / 180; const d = -e.deltaY * 0.6; st.x += Math.sin(a) * d; st.z += -Math.cos(a) * d; }, { passive: false });
   }
@@ -287,6 +285,7 @@
     q('#tf3d-mode', el).addEventListener('click', () => { st.mode3d = !st.mode3d; rebuild(); });
     el.querySelectorAll('.tf3d-pad button').forEach((b) => { const k = b.dataset.p; const set = (v) => { st.pad = st.pad || {}; if (k === 'f') st.pad.f = v; if (k === 'b') st.pad.f = -v; if (k === 'l') st.pad.r = -v; if (k === 'r') st.pad.r = v; }; b.addEventListener('pointerdown', (e) => { e.stopPropagation(); set(1); }); ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => set(0))); });
     bindInput(); rebuild();
+    el.classList.toggle('tf3d-light', !!st.light);
     st.last = 0; st.raf = requestAnimationFrame(loop);
   }
   function rebuild() {

@@ -8,7 +8,7 @@
   }
   function load() {
     if (window.Tastify3D) return Promise.resolve(window.Tastify3D);
-    return loading || (loading = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'tastify-3d.js?v=20261209c'; s.onload = () => res(window.Tastify3D); s.onerror = () => { loading = null; rej(new Error('3D modülü yüklenemedi')); }; document.head.appendChild(s); }));
+    return loading || (loading = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'tastify-3d.js?v=20261209d'; s.onload = () => res(window.Tastify3D); s.onerror = () => { loading = null; rej(new Error('3D modülü yüklenemedi')); }; document.head.appendChild(s); }));
   }
   async function launch() {
     if (!isPro()) { showToast('3D Sanal Kütüphane PRO hesaplara özeldir. CREW hesapları PRO yetkisine sahiptir.'); return; }
