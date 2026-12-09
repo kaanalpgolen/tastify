@@ -280,6 +280,19 @@ const dkey = (h) => String(h || '').replace(/^@/, '').toLowerCase();
     return sec2;
   }
 
+  /* Zevk uyumu + istatistikleri tek pencerede (profil sayfası kalabalık olmasın) */
+  function openTaste(p, box) {
+    let m = document.getElementById('tf-taste-modal'); if (m) m.remove();
+    m = document.createElement('div'); m.id = 'tf-taste-modal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:80;background:rgba(5,3,10,.8);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px';
+    m.innerHTML = `<div style="width:100%;max-width:900px;max-height:92vh;display:flex;flex-direction:column;background:#0D0A14;border:1px solid rgba(168,85,247,.45);border-radius:24px;overflow:hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid rgba(168,85,247,.25)"><div><div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#bef264">@${esc(p.handle)}</div><div style="font-size:18px;font-weight:800;color:#fff">Zevk Uyumu ve İstatistikler</div></div><button type="button" id="tf-taste-x" style="width:36px;height:36px;border-radius:12px;background:rgba(255,255,255,.07);color:#ddd;border:0;cursor:pointer">✕</button></div>
+      <div id="tf-taste-body" style="overflow-y:auto;padding:4px 22px 22px"></div></div>`;
+    document.body.appendChild(m);
+    m.querySelector('#tf-taste-body').appendChild(box);
+    const close = () => m.remove();
+    m.querySelector('#tf-taste-x').onclick = close; m.addEventListener('click', (e) => { if (e.target === m) close(); });
+  }
   async function openFull(handle, opts) {
     opts = opts || {};
     handle = String(handle || '').replace(/^@/, '');
@@ -311,9 +324,11 @@ const dkey = (h) => String(h || '').replace(/^@/, '').toLowerCase();
         { const dz = head.querySelector('#fp-decide'); if (dz) decideBox(dz, p.handle, p.name); }
         const b3 = head.querySelector('[data-3d]'); if (b3) b3.addEventListener('click', () => open3D(p));
 
-        const sec = (title, sub) => { const s = document.createElement('section'); s.className = 'mt-7 space-y-3'; s.innerHTML = `<div class="flex items-center gap-2.5"><div class="w-2 h-6 rounded-full bg-gradient-to-b from-lime-400 to-purple-500"></div><h3 class="text-base sm:text-lg font-black text-white brand-font">${title}</h3>${sub ? `<span class="text-xs text-purple-300/65">${sub}</span>` : ''}</div>`; body.appendChild(s); return s; };
+        let host = body;   // bölümlerin ekleneceği yer (zevk bölümleri açılır pencereye gider)
+        const sec = (title, sub) => { const s = document.createElement('section'); s.className = 'mt-7 space-y-3'; s.innerHTML = `<div class="flex items-center gap-2.5"><div class="w-2 h-6 rounded-full bg-gradient-to-b from-lime-400 to-purple-500"></div><h3 class="text-base sm:text-lg font-black text-white brand-font">${title}</h3>${sub ? `<span class="text-xs text-purple-300/65">${sub}</span>` : ''}</div>`; host.appendChild(s); return s; };
 
-        // Zevk uyumu
+        // Zevk uyumu + istatistikler: profilde yer kaplamasın diye düğmeyle açılan pencerede
+        const tasteBox = document.createElement('div'); host = tasteBox;
         if (m) {
           const s = sec('Zevk Uyumu', 'tür, puan ve ortak içeriklere göre');
           const g = document.createElement('div'); g.className = 'grid grid-cols-1 md:grid-cols-2 gap-3';
@@ -337,6 +352,10 @@ const dkey = (h) => String(h || '').replace(/^@/, '').toLowerCase();
             <div class="rounded-2xl bg-[#161122] border border-purple-500/25 p-3.5 space-y-2"><p class="text-xs font-extrabold text-white">En çok sevdiği türler</p>${st.genres.length ? st.genres.map(([gn, c]) => `<div class="flex items-center gap-2 text-[11px]"><span class="w-24 text-purple-100 truncate">${esc(gn)}</span><div class="flex-1 h-2 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-gradient-to-r from-[#84CC16] to-[#a3e635]" style="width:${Math.round((c / maxG) * 100)}%"></div></div><span class="w-8 text-right text-purple-200">${c}</span></div>`).join('') : '<p class="text-[11px] text-purple-300/60">Tür verisi henüz hazır değil.</p>'}</div>`;
           s.appendChild(g);
         }
+        host = body;
+        { const ab = head.querySelector('#fp-actions'); if (ab) { const tb = document.createElement('button'); tb.type = 'button'; tb.id = 'fp-taste-btn';
+          tb.className = 'px-4 py-2 rounded-xl text-xs font-extrabold bg-lime-400 text-slate-950 hover:brightness-110 cursor-pointer'; tb.textContent = m ? '🎯 Zevk Uyumu %' + m.overall : '🎯 Zevk Uyumu';
+          tb.addEventListener('click', () => openTaste(p, tasteBox)); ab.prepend(tb); } }
         // Koleksiyonlar
         {
           const s = sec('Koleksiyonlar', p.cols.length + ' koleksiyon');

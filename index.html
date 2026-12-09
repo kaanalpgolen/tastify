@@ -893,7 +893,7 @@
   <!-- =========================================================
        MODAL 1: ESER EKLEME / DÜZENLEME MODALI
        ========================================================= -->
-  <div id="item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+  <div id="item-modal" class="fixed inset-0 z-[72] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
     <div class="w-full max-w-lg rounded-3xl bg-[#161122] border border-purple-500/40 shadow-2xl shadow-purple-950/80 overflow-hidden flex flex-col max-h-[92vh]">
       <div class="px-6 py-4 bg-gradient-to-r from-[#7C3AED]/30 to-transparent border-b border-purple-500/25 flex items-center justify-between flex-shrink-0">
         <div>
@@ -1007,7 +1007,7 @@
   <!-- =========================================================
        MODAL 2: ESER DETAY MODALI
        ========================================================= -->
-  <div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+  <div id="detail-modal" class="fixed inset-0 z-[72] hidden items-center justify-center p-4 bg-black/85 backdrop-blur-md">
     <div class="w-full max-w-lg rounded-3xl bg-[#161122] border border-purple-500/45 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
       <div class="px-6 py-4 flex items-center justify-between border-b border-purple-500/25 flex-shrink-0">
         <span id="detail-category-badge" class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-purple-600/30 text-lime-300 border border-lime-400/30">Kategori</span>
@@ -1061,7 +1061,7 @@
   </div>
 
   <!-- MODAL 3: ÖZEL ONAY PENCERESİ -->
-  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+  <div id="confirm-modal" class="fixed inset-0 z-[78] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
     <div class="w-full max-w-sm rounded-3xl bg-[#161122] border border-purple-500/45 p-6 shadow-2xl text-center space-y-4">
       <div class="w-11 h-11 mx-auto rounded-2xl bg-purple-600/25 border border-lime-400/35 flex items-center justify-center text-base font-bold text-lime-300">!</div>
       <h4 id="confirm-title" class="text-base font-bold text-white">Emin misiniz?</h4>
@@ -1074,7 +1074,7 @@
   </div>
 
   <!-- MODAL 4: KOLEKSİYON OLUŞTUR / ADINI DEĞİŞTİR MODALI -->
-  <div id="collection-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+  <div id="collection-modal" class="fixed inset-0 z-[72] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
     <div class="w-full max-w-md rounded-3xl bg-[#161122] border border-purple-500/45 shadow-2xl overflow-hidden">
       <div class="px-6 py-4 bg-gradient-to-r from-[#7C3AED]/30 to-transparent border-b border-purple-500/25 flex items-center justify-between">
         <div>
@@ -2276,7 +2276,7 @@
     }
 
     async function openLibrarySearchAll(q) {
-      const get = (page) => fetch(`https://openlibrary.org/search.json?q=${q}&limit=100&page=${page}&fields=title,cover_i,first_publish_year,author_name`)
+      const get = (page) => fetch(`https://openlibrary.org/search.json?q=${q}&limit=100&page=${page}&fields=title,cover_i,first_publish_year,author_name,edition_count,want_to_read_count`)
         .then((r) => (r.ok ? r.json() : null)).catch(() => null);
       const first = await get(1);
       if (!first || !Array.isArray(first.docs)) return null;
@@ -3459,7 +3459,7 @@
       grid.innerHTML = '';
 
       try {
-        const results = await fetchCatalogResultsByCategory(searchPageCategory, q);
+        const results = await fetchCatalogResultsByCategory(searchPageCategory, q, { strict: true });
         if (!results || results.length === 0) {
           statusEl.textContent = 'Sonuç bulunamadı. Farklı bir kelime deneyebilirsin ya da kendin ekleyebilirsin.';
           const manual = document.createElement('button');
@@ -3951,7 +3951,36 @@
         .replace(/\b(\d{1,2})\b/g, (m, d) => (Number(d) >= 1 && Number(d) <= 20 ? toRoman(Number(d)) : m));
     }
 
-    async function fetchCatalogResultsByCategory(categoryId, query) {
+    /* Arama sıralaması: önce başlık eşleşmesi (tam ad > ad ile başlayan seri > tüm kelimeler > sadece alt başlıkta), her grubun içinde
+       API'nin kendi popülerlik verisi (TMDB oy+popülerlik, RAWG eklenme, OpenLibrary baskı/okuma). Kafamıza göre sıra yok. */
+    const _rkNorm = (t) => String(t || '').toLowerCase().replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(the|a|an) /, '');
+    function rankCatalogResults(categoryId, query, list, strict) {
+      if (!Array.isArray(list) || list.length < 2) return list;
+      const qn = _rkNorm(query); if (!qn) return list;
+      const toks = qn.split(' ').filter(Boolean);
+      const has = (txt) => toks.every((t) => (' ' + txt + ' ').includes(' ' + t + ' ') || txt.includes(t));
+      const info = list.map((r, i) => {
+        const names = [_rkNorm(r.title), _rkNorm(r.altTitle)].filter(Boolean), sub = _rkNorm(r.subtitle);
+        let tier = 3;
+        if (names.some((n) => n === qn)) tier = 0;
+        else if (names.some(has)) tier = 1;                           // başlıkta tüm kelimeler var: sırayı API popülerliği belirler
+        else if (has(names.join(' ') + ' ' + sub)) tier = 2;
+        return { r, i, tier, pop: Number(r.pop) || 0 };
+      });
+      let out = info;
+      // belirli bir ad yazıldıysa (ör. "star wars revenge of the sith") başlığında geçmeyen yan sonuçlar gösterilmez
+      if (strict && toks.length >= 2 && ['movies', 'series', 'games'].includes(categoryId)) {
+        const good = info.filter((x) => x.tier <= 1);
+        if (good.length >= 1) out = good;
+      }
+      return out.sort((a, b) => (a.tier - b.tier) || (b.pop - a.pop) || (a.i - b.i)).map((x) => x.r);
+    }
+    async function fetchCatalogResultsByCategory(categoryId, query, opt) {
+      const res = await _fetchCatalogRaw(categoryId, query);
+      let cat = categoryId; try { const f = findCategory(categoryId); if (f) cat = f.type || f.id; } catch (e) {}
+      try { return rankCatalogResults(cat, query, res, !!(opt && opt.strict)); } catch (e) { return res; }
+    }
+    async function _fetchCatalogRaw(categoryId, query) {
       const rawQuery = query.trim();
       const q = encodeURIComponent(rawQuery);
       if (!q) return [];
@@ -3967,6 +3996,7 @@
             collected.push({
               title: m.title || m.original_title || rawQuery,
               altTitle: m.original_title || '',
+              pop: (m.vote_count || 0) + (m.popularity || 0) * 10,
               subtitle: [m.release_date ? m.release_date.slice(0, 4) : '', 'Film'].filter(Boolean).join(' • '),
               image: `https://image.tmdb.org/t/p/w500${m.poster_path}`
             });
@@ -3998,6 +4028,7 @@
           const items = all.filter((sv) => sv.poster_path && !seenIds.has(sv.id) && seenIds.add(sv.id)).map((sv) => ({
             title: sv.name || sv.original_name || rawQuery,
             altTitle: sv.original_name || '',
+            pop: (sv.vote_count || 0) + (sv.popularity || 0) * 10,
             subtitle: [sv.first_air_date ? sv.first_air_date.slice(0, 4) : '', 'Dizi'].filter(Boolean).join(' • '),
             image: `https://image.tmdb.org/t/p/w500${sv.poster_path}`
           }));
@@ -4007,7 +4038,7 @@
         return (tvData || []).map((entry) => {
           const show = entry.show || {};
           const img = show.image ? (show.image.original || show.image.medium || '') : '';
-          return { title: show.name || rawQuery, subtitle: 'Dizi', image: upgradeArtworkResolution(img, 600) };
+          return { title: show.name || rawQuery, subtitle: 'Dizi', pop: Number(show.weight) || 0, image: upgradeArtworkResolution(img, 600) };
         }).filter((r) => r.image);
       }
 
@@ -4022,6 +4053,7 @@
             return true;
           }).map((d) => ({
             title: d.title || rawQuery,
+            pop: (d.want_to_read_count || 0) + (d.edition_count || 0) * 20,
             subtitle: [d.first_publish_year || '', Array.isArray(d.author_name) ? d.author_name[0] : 'Kitap'].filter(Boolean).join(' • '),
             image: `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`
           }));
@@ -4050,6 +4082,7 @@
         };
         ((rawg && rawg.results) || []).filter((g) => g.background_image).forEach((g) => push({
           title: g.name,
+          pop: (g.added || 0) + (g.ratings_count || 0),
           subtitle: [(g.released || '').slice(0, 4), (g.platforms || []).slice(0, 2).map((x) => x.platform.name).join(', ') || 'Oyun'].filter(Boolean).join(' • '),
           image: g.background_image.replace('/media/games/', '/media/crop/600/400/games/'),
           fallbackImage: g.background_image
@@ -4237,7 +4270,7 @@
       resultsEl.innerHTML = '';
       resultsEl.classList.add('hidden');
 
-      const results = await fetchCatalogResultsByCategory(categoryId, query);
+      const results = await fetchCatalogResultsByCategory(categoryId, query, { strict: true });
       if (!results || results.length === 0) {
         statusEl.textContent = 'Sonuç bulunamadı.';
         return;
@@ -4470,7 +4503,7 @@
         st.classList.remove('hidden');
         resBox.innerHTML = '';
         resBox.classList.add('hidden');
-        const items = await fetchCatalogResultsByCategory(catId, q);
+        const items = await fetchCatalogResultsByCategory(catId, q, { strict: true });
         if (!items.length) {
           st.textContent = 'Sonuç bulunamadı.';
           return;

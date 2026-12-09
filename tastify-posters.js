@@ -90,7 +90,7 @@
   function ensureModal() {
     let m = document.getElementById('poster-picker'); if (m) return m;
     m = document.createElement('div'); m.id = 'poster-picker';
-    m.className = 'fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/85 backdrop-blur-md';
+    m.className = 'fixed inset-0 z-[76] hidden items-center justify-center p-4 bg-black/85 backdrop-blur-md';
     m.innerHTML = `<div class="w-full max-w-5xl rounded-3xl bg-[#161122] border border-purple-500/45 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
       <div class="px-5 py-4 border-b border-purple-500/25 flex items-center justify-between gap-3 flex-shrink-0"><div class="min-w-0"><span class="text-[11px] font-bold uppercase tracking-wider text-lime-300">Alternatif afişler</span><h3 id="pp-title" class="text-base font-extrabold text-white truncate"></h3></div>
         <button type="button" id="pp-close" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 text-purple-200 cursor-pointer">✕</button></div>

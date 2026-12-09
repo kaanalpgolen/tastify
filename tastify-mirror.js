@@ -1,24 +1,37 @@
-/* Tastify: koleksiyondan ana kütüphaneye tek yönlü yansıtma.
-   Kural: ana kütüphane DIŞINDAki bir koleksiyona (örn. "Spider-Man") eklenen içerik, aynı kategorinin
-   ana kütüphanedeki rafına da eklenir (çizgi roman → Kitaplar). Ana kütüphaneye eklenenler ek koleksiyonlara GİTMEZ.
-   Yalnızca YENİ eklenen içerik yansıtılır; ana kütüphaneden silinen bir içerik bir daha kendiliğinden geri gelmez. */
+/* Tastify: ana kütüphane = her şeyin ana listesi.
+   Kural 1: herhangi bir koleksiyondaki içerik, aynı kategorinin ana kütüphane rafında yoksa oraya da eklenir (her kayıtta kontrol edilir).
+   Kural 2: ana kütüphaneden silinen içerik, ek koleksiyonlardan da silinir (yoksa kural 1 onu geri getirirdi).
+   Ana kütüphaneye eklenenler ek koleksiyonlara GİTMEZ. */
 (function () {
   'use strict';
-  let ref = null; const snap = new Map();                       // koleksiyon id → o koleksiyondaki içerik kimlikleri
+  let ref = null; const snap = new Map(); const titles = new Map();                       // koleksiyon id → o koleksiyondaki içerik kimlikleri
   const key = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
   const ids = (col) => { const s = new Set(); Object.keys(col.shelves || {}).forEach((c) => (col.shelves[c] || []).forEach((it) => s.add(c + '|' + it.id))); return s; };
-  const rebase = () => { snap.clear(); (appState.collections || []).forEach((c) => snap.set(c.id, ids(c))); ref = appState; };
+  const rebase = () => { snap.clear(); titles.clear(); (appState.collections || []).forEach((c) => { snap.set(c.id, ids(c)); Object.keys(c.shelves || {}).forEach((cat) => (c.shelves[cat] || []).forEach((it) => titles.set(c.id + '|' + cat + '|' + it.id, key(it.title)))); }); ref = appState; };
 
   function mirror() {
     if (typeof appState === 'undefined' || !appState || !Array.isArray(appState.collections) || !appState.collections.length) return 0;
-    if (ref !== appState) { rebase(); return 0; }                // ilk görüş / hesap değişimi: sadece başlangıç durumu
-    const main = appState.collections[0]; let added = 0;
+    if (ref !== appState) rebase();                              // ilk görüş / hesap değişimi: başlangıç durumu alınır (silme sayılmaz), eksikler yine de tamamlanır
+    const main = appState.collections[0]; let added = 0, removed = 0;
+    main.shelves = main.shelves || {};
+    // Kural 2: ana kütüphaneden silinenleri ek koleksiyonlardan da sil
+    const oldMain = snap.get(main.id);
+    if (oldMain) {
+      const now = ids(main);
+      oldMain.forEach((cid) => {
+        if (now.has(cid)) return;
+        const cat = cid.split('|')[0], k = titles.get(main.id + '|' + cid);
+        if (!k || (main.shelves[cat] || []).some((x) => key(x.title) === k)) return;   // aynı başlık hâlâ ana rafta (kimliği değişmiş olabilir)
+        appState.collections.slice(1).forEach((col) => {
+          const l = col.shelves && col.shelves[cat]; if (!Array.isArray(l)) return;
+          const keep = l.filter((x) => key(x.title) !== k); if (keep.length !== l.length) { removed += l.length - keep.length; col.shelves[cat] = keep; }
+        });
+      });
+    }
+    // Kural 1: ek koleksiyonlardaki her içerik ana rafta da olsun
     appState.collections.slice(1).forEach((col) => {
-      const old = snap.get(col.id);
-      if (!old) return;                                          // yeni koleksiyon: içeriği boşken kaydedilir, sonraki eklemeler izlenir
       Object.keys(col.shelves || {}).forEach((cat) => (col.shelves[cat] || []).forEach((it) => {
-        if (old.has(cat + '|' + it.id) || !it.title) return;
-        main.shelves = main.shelves || {};
+        if (!it.title) return;
         const list = main.shelves[cat] = main.shelves[cat] || [];
         if (list.some((x) => key(x.title) === key(it.title))) return;
         list.unshift(Object.assign({}, it, { id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), mirroredFrom: col.id }));
@@ -26,6 +39,7 @@
         added++;
       }));
     });
+    if (removed && typeof showToast === 'function') showToast(`${removed} içerik ana kütüphaneden silindiği için diğer koleksiyonlardan da kaldırıldı.`);
     // yeni koleksiyonları da tanı (boşsa olduğu gibi, doluysa içerik baz alınır)
     rebase();
     return added;
