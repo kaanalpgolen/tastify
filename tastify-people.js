@@ -360,13 +360,12 @@ const dkey = (h) => String(h || '').replace(/^@/, '').toLowerCase();
         {
           const s = sec('Koleksiyonlar', p.cols.length + ' koleksiyon');
           const strip = document.createElement('div'); strip.className = 'flex gap-3 overflow-x-auto pb-2'; strip.id = 'fp-cols';
-          const all = { id: 'all', name: 'Tümü', by: groupBy(p.items) };
-          [all, ...p.cols].forEach((c) => {
-            const flat = TYPES.flatMap((t) => c.by[t] || []), on = view.col === c.id;
+          p.cols.forEach((c, ci) => {
+            const flat = TYPES.flatMap((t) => c.by[t] || []), on = view.col === c.id || (view.col === 'all' && ci === 0);   // Tümü kartı yok: ana kütüphane (her şey) varsayılan seçili
             const card = document.createElement('button'); card.type = 'button'; card.dataset.col = c.id;
             card.className = 'flex-shrink-0 w-44 rounded-2xl p-3 text-left border cursor-pointer transition ' + (on ? 'bg-purple-600/30 border-lime-400/70' : 'bg-[#161122] border-purple-500/30 hover:border-purple-400/60');
             card.innerHTML = `<div class="flex -space-x-3 mb-2 h-16">${flat.filter((i) => i.i).slice(0, 4).map((i) => `<img src="${esc(i.i)}" alt="" loading="lazy" class="w-11 h-16 object-cover rounded-lg border border-[#161122] bg-black/40"/>`).join('') || '<div class="w-11 h-16 rounded-lg bg-purple-500/10"></div>'}</div><p class="text-xs font-extrabold text-white truncate">${esc(c.name)}</p><p class="text-[10px] text-purple-300/70">${flat.length} içerik</p>`;
-            card.addEventListener('click', () => { view.col = c.id; render(); const el = body.querySelector('#fp-shelves'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+            card.addEventListener('click', () => { const ov = document.getElementById('overlay-view'), y = ov ? ov.scrollTop : 0; view.col = c.id; render(); if (ov) { ov.scrollTop = y; requestAnimationFrame(() => { ov.scrollTop = y; }); } });   // sayfa yerinde kalır, raflara inmez
             strip.appendChild(card);
           });
           s.appendChild(strip);
